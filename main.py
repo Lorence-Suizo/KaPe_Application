@@ -1,22 +1,17 @@
-
 """
-KaPe Coffee Shop Management System (console version).
-Management login:  admin / kape123
+KaPe Coffee Shop System (console version).
 """
 
-import getpass
-
-import dashboard
-import management
 from ordering import (DRINK_SIZES, ORDER_TYPES, PAYMENT_METHODS, SIZE_EXTRA, TEMPERATURES,
                       add_to_cart, calculate_delivery_fee, calculate_grand_total,
                       calculate_total, describe_item, display_products, find_product,
                       remove_from_cart, validate_customer)
-from storage import (PRODUCTS_FILE, TRANSACTIONS_FILE, StorageError,
+from storage import (ORDERS_FILE, PRODUCTS_FILE, TRANSACTIONS_FILE, StorageError,
                      initialize_files, load_data)
 from transactions import build_receipt, process_transaction
 
 LINE = "=" * 60
+LOW_STOCK_THRESHOLD = 5
 
 
 # ---------------------------------------------------------------- input helpers
@@ -65,7 +60,7 @@ def run_menu(title, actions, back_label="Back"):
         if choice.isdigit() and 1 <= int(choice) <= len(actions):
             try:
                 actions[int(choice) - 1][1]()
-            except (ValueError, StorageError) as error:
+            except ValueError as error:
                 print(f"\nError: {error}")
         else:
             print("Invalid choice. Pick a number from the menu.")
@@ -166,156 +161,62 @@ def ordering_menu():
         print("Your unfinished cart was cleared.")
 
 
-# ----------------------------------------------------------------- management
-def print_products(products):
-    print(f"\n{'Code':<6}{'Name':<22}{'Price':>8}{'Stock':>7}  Available")
-    for p in products:
-        print(f"{p['code']:<6}{p['name']:<22}{p['price']:>8.2f}{p['stock']:>7}  "
-              f"{'Yes' if p['available'] else 'No'}")
-
-
-def print_orders(orders):
-    if not orders:
-        print("\nNo orders yet.")
-        return
-    print(f"\n{'Order':<10}{'Date':<20}{'Type':<17}{'Customer':<14}{'Total':>9}  {'Payment':<24}Status")
-    for o in orders:
-        customer = (o.get("customer") or {}).get("name", "-")
-        payment = f"{o['payment_method']} ({o.get('payment_status', 'Paid')})"
-        print(f"{o['order_id']:<10}{o['timestamp']:<20}{o.get('order_type', 'In-Store'):<17}"
-              f"{customer[:13]:<14}{o['total']:>9.2f}  {payment:<24}{o['status']}")
-
-
-def management_menu():
-    def view_products():
-        print_products(load_data(PRODUCTS_FILE))
-
-    def pick_code(products):
-        print_products(products)
-        return ask("\nProduct code: ").upper()
-
-    def add_product():
-        products = load_data(PRODUCTS_FILE)
-        name = ask("Product name: ")
-        price = ask("Price: ")
-        stock = ask("Initial stock: ")
-        product = management.add_product(products, name, price, stock)
-        print(f"Added {product['name']} with code {product['code']}.")
-
-    def edit_product():
-        products = load_data(PRODUCTS_FILE)
-        code = pick_code(products)
-        product = find_product(products, code)
-        if product is None:
-            raise ValueError("Select a product first")
-        name = ask(f"New name [{product['name']}]: ") or product["name"]
-        price = ask(f"New price [{product['price']:.2f}]: ") or product["price"]
-        management.edit_product(products, code, name, price)
-        print("Product updated.")
-
-    def update_price():
-        products = load_data(PRODUCTS_FILE)
-        code = pick_code(products)
-        management.update_price(products, code, ask("New price: "))
-        print("Price updated.")
-
-    def restock():
-        products = load_data(PRODUCTS_FILE)
-        code = pick_code(products)
-        management.restock_product(products, code, ask("Quantity to add: "))
-        print("Stock updated.")
-
-    def toggle_availability():
-        products = load_data(PRODUCTS_FILE)
-        code = pick_code(products)
-        product = find_product(products, code)
-        if product is None:
-            raise ValueError("Select a product first")
-        management.set_availability(products, code, not product["available"])
-        print(f"{product['name']} is now {'available' if product['available'] else 'unavailable'}.")
-
-    def delete_product():
-        products = load_data(PRODUCTS_FILE)
-        code = pick_code(products)
-        product = find_product(products, code)
-        if product is None:
-            raise ValueError("Select a product first")
-        if confirm(f"Delete {product['name']}?"):
-            management.delete_product(products, code)
-            print("Product deleted.")
-
-    def view_orders():
-        print_orders(management.view_orders())
-
-    def update_status():
-        print_orders(management.view_orders())
-        order = management.get_order(ask("\nOrder ID (e.g. ORD-0001): ").upper())
-        if order is None:
-            raise ValueError("Order not found")
-        order_type = order.get("order_type", "In-Store")
-        customer = order.get("customer") or {}
-        print(f"\n{order['order_id']} - {order_type} - current status: {order['status']}")
-        if customer:
-            print(f"Customer: {customer['name']}, {customer['contact']}"
-                  + (f", {customer['address']}" if customer.get("address") else ""))
-        status = choose("New status:", management.statuses_for_type(order_type))
-        management.update_order_status(order["order_id"], status)
-        print(f"{order['order_id']} is now {status}.")
-
-    run_menu("Management", [
-        ("View products", view_products),
-        ("Add product", add_product),
-        ("Edit product", edit_product),
-        ("Update price", update_price),
-        ("Restock product", restock),
-        ("Toggle availability", toggle_availability),
-        ("Delete product", delete_product),
-        ("View orders", view_orders),
-        ("Update order status", update_status),
-    ], back_label="Logout")
-
-
-def management_login():
-    for attempt in range(3):
-        username = ask("Username: ")
-        password = getpass.getpass("Password: ")
-        if management.login(username, password):
-            management_menu()
-            return
-        print(f"Incorrect username or password. ({2 - attempt} attempts left)")
-    print("Too many failed attempts.")
-
-
 # ------------------------------------------------------------------ dashboard
 def show_dashboard():
-    summary = dashboard.get_summary()
+    products = load_data(PRODUCTS_FILE)
+    orders = load_data(ORDERS_FILE)
+    transactions = load_data(TRANSACTIONS_FILE)
+
+    # Cancelled orders are excluded from sales figures.
+    cancelled = {o["order_id"] for o in orders if o.get("status") == "Cancelled"}
+    valid = [t for t in transactions if t["order_id"] not in cancelled]
+
+    sold = {}
+    channels = {order_type: [0, 0.0] for order_type in ORDER_TYPES}
+    for transaction in valid:
+        for item in transaction["items"]:
+            sold[item["name"]] = sold.get(item["name"], 0) + item["quantity"]
+        order_type = transaction.get("order_type", "In-Store")
+        if order_type in channels:
+            channels[order_type][0] += 1
+            channels[order_type][1] += transaction["total"]
+
+    total_sales = sum(t["total"] for t in valid)
+    completed_orders = sum(1 for o in orders if o.get("status") == "Completed")
+    online_orders = sum(1 for o in orders
+                        if o.get("order_type", "In-Store") != "In-Store"
+                        and o.get("status") != "Cancelled")
+    recent = list(reversed(transactions))[:10]
+    best_sellers = sorted(sold.items(), key=lambda pair: pair[1], reverse=True)[:5]
+    low_stock = [p for p in products if p["stock"] <= LOW_STOCK_THRESHOLD]
+
     print(f"\n{LINE}\nDashboard\n{LINE}")
-    print(f"Total sales:      PHP {summary['total_sales']:.2f}")
-    print(f"Completed orders: {summary['completed_orders']}")
-    print(f"Online orders:    {summary['online_orders']}")
-    print(f"Total products:   {summary['total_products']}")
+    print(f"Total sales:      PHP {total_sales:.2f}")
+    print(f"Completed orders: {completed_orders}")
+    print(f"Online orders:    {online_orders}")
+    print(f"Total products:   {len(products)}")
 
     print("\nSales by order type")
-    for name, count, total in summary["sales_by_channel"]:
+    for name, (count, total) in channels.items():
         print(f"  {name:<17}{count:>4} order(s)   PHP {total:>9.2f}")
 
     print("\nRecent transactions")
-    if not summary["recent_transactions"]:
+    if not recent:
         print("  None yet.")
-    for t in summary["recent_transactions"]:
+    for t in recent:
         print(f"  {t['order_id']}  {t['timestamp']}  {t.get('order_type', 'In-Store'):<16}"
               f"PHP {t['total']:>8.2f}  {t['payment_method']}")
 
     print("\nBest-selling products")
-    if not summary["best_sellers"]:
+    if not best_sellers:
         print("  None yet.")
-    for name, sold in summary["best_sellers"]:
-        print(f"  {name:<22}{sold} sold")
+    for name, count in best_sellers:
+        print(f"  {name:<22}{count} sold")
 
-    print(f"\nLow-stock products (stock of {dashboard.LOW_STOCK_THRESHOLD} or less)")
-    if not summary["low_stock"]:
+    print(f"\nLow-stock products (stock of {LOW_STOCK_THRESHOLD} or less)")
+    if not low_stock:
         print("  None.")
-    for p in summary["low_stock"]:
+    for p in low_stock:
         print(f"  {p['name']:<22}{p['stock']} left")
 
 
@@ -329,7 +230,6 @@ def main():
     try:
         run_menu("KaPe Coffee Shop", [
             ("Customer Ordering", ordering_menu),
-            ("Management (login required)", management_login),
             ("Dashboard", show_dashboard),
         ], back_label="Exit")
     except (EOFError, KeyboardInterrupt):
