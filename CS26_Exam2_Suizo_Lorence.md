@@ -454,5 +454,3 @@ Possible improvements include a web or mobile storefront with real online paymen
 - Python Software Foundation. *The Python Tutorial – Data Structures*. https://docs.python.org/3/tutorial/datastructures.html
 - Python Software Foundation. *The Python Tutorial – Input and Output*. https://docs.python.org/3/tutorial/inputoutput.html
 - Python Software Foundation. *The `json` module documentation*. https://docs.python.org/3/library/json.html
-
-*References should be retained only if they were actually consulted while developing or documenting the project. Acknowledge any additional sources or assistance according to the course's academic-integrity requirements.*
