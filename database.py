@@ -1,11 +1,5 @@
-"""database.py - everything that touches SQL (the SQLite file kape.db) lives here.
-
-Repository          base class: opens connections (commit / rollback / close) and creates the tables
-ProductRepository   reads the products
-OrderRepository     create, read, update and delete for orders, and the dashboard queries
-"""
-
 import os
+import secrets
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime
@@ -33,6 +27,7 @@ CREATE TABLE IF NOT EXISTS products (
 CREATE TABLE IF NOT EXISTS orders (
     order_no INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id TEXT NOT NULL UNIQUE,
+    reference_number TEXT NOT NULL UNIQUE,
     timestamp TEXT NOT NULL,
     order_type TEXT NOT NULL,
     customer_name TEXT NOT NULL DEFAULT '',
@@ -132,63 +127,88 @@ class OrderRepository(Repository):
     # ------------------------------------------------------------------ Create
     def add(self, order):
         """Save an order, its items and its transaction, and reduce stock. All or nothing.
-        Fills in order.order_id and order.timestamp. Raises ValueError if stock is not enough."""
+        Fills in order.order_id, order.reference_number and order.timestamp.
+        Raises ValueError if stock is not enough."""
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         customer = order.customer
         with self.connect() as conn:
+            # Customer-facing lookup code: random and not guessable, checked to be unused.
+            while True:
+                reference_number = f"KAPE-{secrets.token_hex(12).upper()}"
+                exists = conn.execute("SELECT 1 FROM orders WHERE reference_number = ?",
+                                      (reference_number,)).fetchone()
+                if exists is None:
+                    break
+
             # AUTOINCREMENT remembers the highest number ever used (in sqlite_sequence), so an
-            # order number is never given out again, even after the newest order is deleted.
+            # internal order number is never given out again, even after the newest order is deleted.
             row = conn.execute("SELECT seq FROM sqlite_sequence WHERE name = 'orders'").fetchone()
             order_no = (row[0] if row else 0) + 1
             order_id = f"ORD-{order_no:04d}"
+
             conn.execute(
-                "INSERT INTO orders (order_no, order_id, timestamp, order_type, customer_name, "
-                "customer_contact, customer_address, subtotal, delivery_fee, total, "
-                "payment_method, payment_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-                (order_no, order_id, timestamp, order.order_type, customer.name, customer.contact,
-                 customer.address, order.subtotal, order.delivery_fee(), order.total,
+                """INSERT INTO orders
+                   (order_no, order_id, reference_number, timestamp, order_type, customer_name,
+                    customer_contact, customer_address, subtotal, delivery_fee,
+                    total, payment_method, payment_status)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (order_no, order_id, reference_number, timestamp, order.order_type,
+                 customer.name, customer.contact, customer.address,
+                 order.subtotal, order.delivery_fee(), order.total,
                  order.payment_method, order.payment_status()))
+
             for item in order.items:
                 conn.execute(
-                    "INSERT INTO order_items (order_id, code, name, size, temperature, price, "
-                    "quantity) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    """INSERT INTO order_items
+                       (order_id, code, name, size, temperature, price, quantity)
+                       VALUES (?, ?, ?, ?, ?, ?, ?)""",
                     (order_id, item.code, item.name, item.size, item.temperature,
                      item.unit_price, item.quantity))
+
                 cursor = conn.execute(
-                    "UPDATE products SET stock = stock - ? WHERE code = ? AND stock >= ?",
+                    """UPDATE products
+                       SET stock = stock - ?
+                       WHERE code = ? AND stock >= ?""",
                     (item.quantity, item.code, item.quantity))
+
                 if cursor.rowcount == 0:
                     raise ValueError(f"Insufficient stock for {item.name}")
+
             conn.execute(
-                "INSERT INTO transactions (transaction_id, order_id, timestamp, amount, "
-                "payment_method) VALUES (?, ?, ?, ?, ?)",
-                (order_id.replace("ORD", "TXN"), order_id, timestamp, order.total,
-                 order.payment_method))
+                """INSERT INTO transactions
+                   (transaction_id, order_id, timestamp, amount, payment_method)
+                   VALUES (?, ?, ?, ?, ?)""",
+                (f"TXN-{reference_number}", order_id, timestamp,
+                 order.total, order.payment_method))
+
         order.order_id = order_id
+        order.reference_number = reference_number
         order.timestamp = timestamp
-        return order_id
+        return reference_number
 
     # -------------------------------------------------------------------- Read
-    def find(self, order_id):
+    def find_by_reference_number(self, reference_number):
         """The saved order as an Order object (of the right subclass), or None."""
         with self.connect() as conn:
-            row = conn.execute("SELECT * FROM orders WHERE order_id = ?", (order_id,)).fetchone()
+            row = conn.execute("SELECT * FROM orders WHERE reference_number = ?",
+                               (reference_number,)).fetchone()
             if row is None:
                 return None
             item_rows = conn.execute("SELECT * FROM order_items WHERE order_id = ? ORDER BY id",
-                                     (order_id,)).fetchall()
+                                     (row["order_id"],)).fetchall()
         items = [CartItem(r["code"], r["name"], r["price"], r["quantity"], r["size"],
                           r["temperature"]) for r in item_rows]
         customer = Customer(row["customer_name"], row["customer_contact"], row["customer_address"])
         order = create_order(row["order_type"], items, row["payment_method"], customer)
         order.order_id = row["order_id"]
+        order.reference_number = row["reference_number"]
         order.timestamp = row["timestamp"]
         order.status = row["status"]
         return order
 
     # ------------------------------------------------------------------ Update
     def update_customer(self, order):
-        """Save the customer details of a Pending order."""
+        """Internal: save the customer details of a Pending order (call order.change_customer first)."""
         with self.connect() as conn:
             cursor = conn.execute(
                 "UPDATE orders SET customer_name = ?, customer_contact = ?, customer_address = ? "
@@ -199,7 +219,8 @@ class OrderRepository(Repository):
                 raise ValueError("Only Pending orders can be edited")
 
     def cancel(self, order):
-        """Mark a Pending order as Cancelled and put its items back into stock."""
+        """Internal: mark a Pending order as Cancelled and put its items back into stock.
+        order.cancel() is not needed first; the SQL itself only accepts Pending orders."""
         with self.connect() as conn:
             cursor = conn.execute(
                 "UPDATE orders SET status = 'Cancelled' WHERE order_id = ? AND status = 'Pending'",
@@ -209,10 +230,11 @@ class OrderRepository(Repository):
             for item in order.items:
                 conn.execute("UPDATE products SET stock = stock + ? WHERE code = ?",
                              (item.quantity, item.code))
+        order.status = "Cancelled"
 
     # ------------------------------------------------------------------ Delete
     def delete(self, order_id):
-        """Remove a Cancelled order together with its items and its transaction."""
+        """Internal: remove a Cancelled order (by its internal order_id) with its items and transaction."""
         with self.connect() as conn:
             conn.execute("DELETE FROM transactions WHERE order_id = ?", (order_id,))
             conn.execute("DELETE FROM order_items WHERE order_id = ?", (order_id,))
