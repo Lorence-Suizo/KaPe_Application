@@ -860,7 +860,7 @@ KaPe/
 ├── ordering.py
 ├── transactions.py
 ├── database.py
-├── kape.db                 # created or initialized by the application
+├── kape.db                 # created/initialized by the application
 └── screenshots/
     ├── new_order_window.png
     ├── find_receipt_window.png
