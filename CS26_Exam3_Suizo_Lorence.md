@@ -765,61 +765,38 @@ The following test cases describe the expected behavior of KaPe. No tests have b
 The following screenshots should be captured during actual testing:
 
 - `screenshots/new_order_window.png` — customer-facing New Order tab.
+
 - `screenshots/find_receipt_window.png` — Find Receipt tab before searching.
+
 - `screenshots/checkout_receipt.png` — receipt displayed after a successful checkout.
+
 - `screenshots/order_lookup.png` — read-only receipt retrieved using one Reference Number.
+
 - `screenshots/test_insufficient_stock.png` — warning for insufficient product stock.
-- `screenshots/test_invalid_customer.png` — validation message for incomplete online customer details.
+
+- `screenshots/test_invalid_customer.png` — validation message for incomplete online customer 
+details.
+
 - `screenshots/test_database_records.png` — saved order, order items, transaction, and updated product stock in SQLite.
 
 ### 7.4 Debugging and Verification
 
-**Issue 1: Insufficient Product Stock**
+**Issue:** The product stock displayed in the product table does not refresh after a successful checkout. Although the database stock is reduced, the GUI continues showing the previous stock quantity. 
+![Order screen](screenshots/bug_database_records.png)
 
-**Problem:** A customer may attempt to add or order a quantity greater than the available product stock.
+**Investigation:** The `checkout()` method was inspected, particularly the operations performed after `self.service.place_order(order)`. The cart is cleared and refreshed, but the product table continues displaying the previous stock quantity because `self.load_products()` is missing.
 
-**Investigation:** Check the product's available stock before accepting the requested quantity and before saving the order.
+**Correction:** Add `self.load_products()` immediately after `self.load_cart()` so the product table retrieves and displays the latest stock from the database.
 
-**Correction:** Add stock validation to prevent an order from exceeding the available quantity.
-
-**Verification:** Run the order process using a quantity greater than the available stock. Confirm that the order is rejected and the product stock remains unchanged.
-
-**Testing status:** Not tested.
-
-**Issue 2: Incomplete Order Saving**
-
-**Problem:** An order may be saved incompletely if an error occurs while saving the order and its related order items or updating product stock.
-
-**Investigation:** Review the database operations used when creating an order and check whether all related changes are handled together.
-
-**Correction:** Use an SQLite transaction so that the order, order items, transaction record, and stock changes are committed together or rolled back if an operation fails.
-
-**Verification:** Simulate a database error during order creation. Check that incomplete order records are not saved and that product stock remains consistent.
-
-**Testing status:** Not tested.
-
-**Issue 3: Cancelled Order Record in the Database**
-
-**Problem:** When an order is cancelled through an internal database operation, the order record should remain in the database with its status changed to `Cancelled`. Removing the order record immediately would make it difficult to review the cancellation history.
-
-**Investigation:** Review the `OrderRepository.cancel()` method and the `orders` table. Check whether the cancellation operation updates the existing order status instead of deleting the order record.
-
-**Correction:** Update the order status from `Pending` to `Cancelled`. The cancellation operation should also restore the product stock associated with the cancelled order, where applicable.
-
-Example SQL operation:
-
-```sql
-UPDATE orders
-SET status = 'Cancelled'
-WHERE order_id = ?
-  AND status = 'Pending';
+```python
+self.service.place_order(order)
+self.cart.clear()
+for field in (self.txt_code, self.txt_name, self.txt_contact, self.txt_address):
+    field.setText("")
+self.load_cart()
+self.load_products()
+self.show_text("Receipt", build_receipt(order))
 ```
-
-**Verification:** Inspect the order record and confirm that its status is `Cancelled`. Check that the order record remains in the database and that the related product stock has been restored.
-
-**Testing status:** Not tested.
-
-**No tests were run.**
 
 ## 8. Conclusion and Limitations
 
