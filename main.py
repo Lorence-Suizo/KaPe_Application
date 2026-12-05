@@ -1,241 +1,222 @@
-"""
-KaPe Coffee Shop System (console version).
-"""
+import sys
 
-from ordering import (DRINK_SIZES, ORDER_TYPES, PAYMENT_METHODS, SIZE_EXTRA, TEMPERATURES,
-                      add_to_cart, calculate_delivery_fee, calculate_grand_total,
-                      calculate_total, describe_item, display_products, find_product,
-                      remove_from_cart, validate_customer)
-from storage import (ORDERS_FILE, PRODUCTS_FILE, TRANSACTIONS_FILE, StorageError,
-                     initialize_files, load_data)
-from transactions import build_receipt, process_transaction
+from PyQt6.QtCore import Qt
+from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QLabel, QLineEdit,
+                             QMessageBox, QPushButton, QSpinBox, QTableWidget,
+                             QTableWidgetItem, QTabWidget, QTextEdit, QWidget)
 
-LINE = "=" * 60
-LOW_STOCK_THRESHOLD = 5
+from database import DatabaseError
+from ordering import (DRINK_SIZES, ORDER_CLASSES, ORDER_TYPES, PAYMENT_METHODS, SIZE_EXTRA,
+                      TEMPERATURES, Cart, Customer)
+from transactions import OrderService, build_receipt
 
-
-# ---------------------------------------------------------------- input helpers
-def ask(prompt):
-    """Read one line of input without surrounding spaces."""
-    return input(prompt).strip()
+MONO = "QLabel, QTextEdit { font-family: Consolas, monospace; }"
 
 
-def ask_int(prompt, error="Enter a whole number."):
-    """Keep asking until the user enters a whole number."""
-    while True:
+# ------------------------------------------------------------ widget helpers
+def label(parent, text, x, y, w=150):
+    QLabel(text, parent).setGeometry(x, y, w, 15)
+
+
+def place(widget, parent, x, y, w, h=22):
+    """Put a widget on a page at x, y with width w (like setBounds in Swing)."""
+    widget.setParent(parent)
+    widget.setGeometry(x, y, w, h)
+    return widget
+
+
+def make_table(parent, headers, x, y, w, h):
+    table = place(QTableWidget(0, len(headers)), parent, x, y, w, h)
+    table.setHorizontalHeaderLabels(headers)
+    table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+    table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+    table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+    table.horizontalHeader().setStretchLastSection(True)
+    return table
+
+
+def fill(table, rows):
+    table.setRowCount(0)
+    for row in rows:
+        r = table.rowCount()
+        table.insertRow(r)
+        for c, value in enumerate(row):
+            table.setItem(r, c, QTableWidgetItem(str(value)))
+
+
+class KaPeWindow(QWidget):
+    def __init__(self):
+        super().__init__()
+        self.service = OrderService()   # business layer (it owns the repositories)
+        self.service.start()            # creates kape.db and the sample products if needed
+        self.cart = Cart()
+
+        self.setWindowTitle("KaPe Coffee Shop")
+        self.setFixedSize(640, 780)
+        tabs = QTabWidget(self)
+        tabs.setGeometry(0, 0, 640, 780)
+        self.order_page, self.receipt_page = QWidget(), QWidget()
+        tabs.addTab(self.order_page, "New Order")
+        tabs.addTab(self.receipt_page, "Find Receipt")
+        self.build_order_page()
+        self.build_receipt_page()
+
+        self.load_products()
+        self.order_type_changed()
+
+    # ----------------------------------------------------------- New Order tab
+    def build_order_page(self):
+        page = self.order_page
+        self.tbl_products = make_table(page, ["Code", "Name", "Price", "Stock"], 15, 10, 610, 170)
+
+        label(page, "Product Code", 15, 190)
+        label(page, "Size", 175, 190)
+        label(page, "Temperature", 335, 190)
+        label(page, "Quantity", 495, 190, 100)
+        self.txt_code = place(QLineEdit(), page, 15, 205, 150)
+        self.cmb_size = place(QComboBox(), page, 175, 205, 150)
+        self.cmb_size.addItems([f"{s} (+{SIZE_EXTRA[s]:.0f})" if SIZE_EXTRA[s] else s
+                                for s in DRINK_SIZES])
+        self.cmb_temp = place(QComboBox(), page, 335, 205, 150)
+        self.cmb_temp.addItems(TEMPERATURES)
+        self.spn_qty = place(QSpinBox(), page, 495, 205, 110)
+        self.spn_qty.setRange(1, 99)
+
+        self.btn_add = place(QPushButton("Add to Cart"), page, 15, 240, 150, 24)
+        self.btn_remove = place(QPushButton("Remove"), page, 175, 240, 150, 24)
+        self.btn_clear = place(QPushButton("Clear Cart"), page, 335, 240, 150, 24)
+
+        self.tbl_cart = make_table(page, ["Item", "Options", "Qty", "Subtotal"], 15, 275, 610, 140)
+        self.lbl_total = place(QLabel(""), page, 15, 420, 610, 20)
+
+        label(page, "Order Type", 15, 450)
+        label(page, "Payment", 175, 450)
+        self.cmb_type = place(QComboBox(), page, 15, 465, 150)
+        self.cmb_type.addItems(ORDER_TYPES)
+        self.cmb_pay = place(QComboBox(), page, 175, 465, 150)
+        self.cmb_pay.addItems(PAYMENT_METHODS)
+
+        label(page, "Customer Name", 15, 500)
+        label(page, "Contact Number", 220, 500)
+        self.txt_name = place(QLineEdit(), page, 15, 515, 190)
+        self.txt_contact = place(QLineEdit(), page, 220, 515, 190)
+        label(page, "Delivery Address", 15, 550)
+        self.txt_address = place(QLineEdit(), page, 15, 565, 395)
+
+        self.btn_checkout = place(QPushButton("Checkout"), page, 15, 610, 150, 28)
+
+        self.tbl_products.cellClicked.connect(self.pick_product)
+        self.btn_add.clicked.connect(self.add_item)
+        self.btn_remove.clicked.connect(self.remove_item)
+        self.btn_clear.clicked.connect(self.clear_cart)
+        self.btn_checkout.clicked.connect(self.checkout)
+        self.cmb_type.currentTextChanged.connect(self.order_type_changed)
+
+    def load_products(self):
+        products = [p for p in self.service.products.all() if p.is_orderable()]
+        fill(self.tbl_products, [(p.code, p.name, f"{p.price:.2f}", p.stock) for p in products])
+
+    def load_cart(self):
+        fill(self.tbl_cart, [(i.name, i.options(), i.quantity, f"{i.subtotal:.2f}")
+                             for i in self.cart.items])
+        fee = ORDER_CLASSES[self.cmb_type.currentText()].delivery_charge
+        self.lbl_total.setText(f"Subtotal {self.cart.subtotal:.2f} + Delivery {fee:.2f} = "
+                               f"PHP {self.cart.subtotal + fee:.2f}")
+
+    def order_type_changed(self, *_):
+        order_type = self.cmb_type.currentText()
+        self.txt_address.setEnabled(order_type == "Online Delivery")
+        self.load_cart()
+
+    def pick_product(self, row, _column):
+        self.txt_code.setText(self.tbl_products.item(row, 0).text())
+
+    def add_item(self):
         try:
-            return int(ask(prompt))
+            product = self.service.products.find(self.txt_code.text().strip().upper())
+            if product is None:
+                raise ValueError("Enter a product code or click a product in the table")
+            self.cart.add(product, DRINK_SIZES[self.cmb_size.currentIndex()],
+                          self.cmb_temp.currentText(), self.spn_qty.value())
+            self.load_cart()
+        except (ValueError, DatabaseError) as error:
+            QMessageBox.warning(self, "KaPe", str(error))
+
+    def remove_item(self):
+        try:
+            self.cart.remove(self.tbl_cart.currentRow())  # -1 when nothing is selected
+            self.load_cart()
         except ValueError:
-            print(f"Invalid entry: {error}")
+            QMessageBox.warning(self, "KaPe", "Click an item in the cart first")
 
+    def clear_cart(self):
+        self.cart.clear()
+        self.txt_code.setText("")
+        self.load_cart()
 
-def choose(title, options, labels=None):
-    """Show a numbered list and return the option the user picks."""
-    labels = labels or options
-    print(title)
-    for number, label in enumerate(labels, 1):
-        print(f"  [{number}] {label}")
-    while True:
-        number = ask_int("Select: ")
-        if 1 <= number <= len(options):
-            return options[number - 1]
-        print(f"Invalid entry: choose a number from 1 to {len(options)}.")
-
-
-def confirm(prompt):
-    return ask(f"{prompt} (y/n): ").lower() == "y"
-
-
-def run_menu(title, actions, back_label="Back"):
-    """Show a menu until the user picks 0. actions is a list of (label, function).
-    Errors raised by an action are printed and the menu is shown again."""
-    while True:
-        print(f"\n{LINE}\n{title}\n{LINE}")
-        for number, (label, _) in enumerate(actions, 1):
-            print(f"[{number}] {label}")
-        print(f"[0] {back_label}")
-        choice = ask("Select: ")
-        if choice == "0":
-            return
-        if choice.isdigit() and 1 <= int(choice) <= len(actions):
-            try:
-                actions[int(choice) - 1][1]()
-            except ValueError as error:
-                print(f"\nError: {error}")
-        else:
-            print("Invalid choice. Pick a number from the menu.")
-
-
-# ------------------------------------------------------------------- ordering
-def prompt_customer(order_type):
-    """Ask for customer details until they pass validation."""
-    print("\nCustomer details")
-    while True:
-        customer = {
-            "name": ask("  Name: "),
-            "contact": ask("  Contact number: "),
-            "address": ask("  Delivery address: ") if order_type == "Online Delivery" else "",
-        }
+    def checkout(self):
         try:
-            validate_customer(order_type, customer)
-            return customer
-        except ValueError as error:
-            print(f"Invalid entry: {error}")
+            order_type = self.cmb_type.currentText()
+            customer = Customer(self.txt_name.text(), self.txt_contact.text(),
+                                self.txt_address.text() if order_type == "Online Delivery" else "")
+            order = self.service.build_order(self.cart, order_type,
+                                             self.cmb_pay.currentText(), customer)
+            answer = QMessageBox.question(self, "Checkout",
+                                          f"Place order?\nTotal: PHP {order.total:.2f}")
+            if answer != QMessageBox.StandardButton.Yes:
+                return
+            self.service.place_order(order)
+            self.cart.clear()
+            for field in (self.txt_code, self.txt_name, self.txt_contact, self.txt_address):
+                field.setText("")
+            self.load_cart()
+            self.load_products()
+            self.show_text("Receipt", build_receipt(order))
+        except (ValueError, DatabaseError) as error:
+            QMessageBox.warning(self, "KaPe", str(error))
 
+    def show_text(self, title, text):
+        dialog = QMessageBox(self)
+        dialog.setWindowTitle(title)
+        dialog.setText(text)
+        dialog.setStyleSheet(MONO)
+        # lets the customer select and copy the Reference Number
+        dialog.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        dialog.exec()
 
-def ordering_menu():
-    cart = []
+    # -------------------------------------------------------- Find Receipt tab
+    def build_receipt_page(self):
+        page = self.receipt_page
+        label(page, "Reference Number (type it exactly as printed on the receipt)", 15, 15, 500)
+        self.txt_find = place(QLineEdit(), page, 15, 32, 380)
+        self.btn_find = place(QPushButton("Find Receipt"), page, 405, 30, 130, 26)
+        label(page, "Receipt", 15, 70)
+        self.txt_receipt = place(QTextEdit(), page, 15, 90, 610, 480)
+        self.txt_receipt.setReadOnly(True)
+        self.txt_receipt.setStyleSheet(MONO)
 
-    def view_menu():
-        print()
-        display_products(load_data(PRODUCTS_FILE))
+        self.btn_find.clicked.connect(self.find_receipt)
+        self.txt_find.returnPressed.connect(self.find_receipt)
 
-    def view_cart():
-        if not cart:
-            print("\nYour cart is empty.")
-            return
-        print(f"\n{'#':<4}{'Item':<22}{'Options':<16}{'Qty':>4}{'Subtotal':>11}")
-        for number, item in enumerate(cart, 1):
-            print(f"{number:<4}{item['name']:<22}{describe_item(item):<16}{item['quantity']:>4}"
-                  f"{item['price'] * item['quantity']:>11.2f}")
-        print(f"{'Subtotal:':>47}{calculate_total(cart):>11.2f}")
-
-    def add_item():
-        products = load_data(PRODUCTS_FILE)
-        view_menu()
-        product = find_product(products, ask("\nProduct code: ").upper())
-        if product is None:
-            raise ValueError("Product code not found")
-        size_labels = []
-        for size in DRINK_SIZES:
-            if SIZE_EXTRA[size]:
-                size_labels.append(f"{size} (+{SIZE_EXTRA[size]:.0f})")
-            else:
-                size_labels.append(size)
-        size = choose("Size:", DRINK_SIZES, size_labels)
-        temperature = choose("Temperature:", TEMPERATURES)
+    def find_receipt(self):
+        self.txt_receipt.setPlainText("")  # never leave an old receipt on screen
         try:
-            quantity = int(ask("Quantity: "))
-        except ValueError:
-            raise ValueError("Quantity must be a whole number") from None
-        add_to_cart(cart, product, {"size": size, "temperature": temperature}, quantity)
-        print(f"Added {quantity} x {product['name']} to the cart.")
-
-    def remove_item():
-        view_cart()
-        if cart:
-            number = ask_int("Item number to remove: ")
-            remove_from_cart(cart, number - 1)
-            print("Item removed.")
-
-    def checkout():
-        if not cart:
-            raise ValueError("Cart is empty")
-        products = load_data(PRODUCTS_FILE)
-        view_cart()
-        order_type = choose("\nOrder type:", ORDER_TYPES)
-        customer = {}
-        if order_type != "In-Store":
-            customer = prompt_customer(order_type)
-        payment = choose("\nPayment method:", PAYMENT_METHODS)
-
-        print(f"\nSubtotal:     PHP {calculate_total(cart):.2f}")
-        print(f"Delivery fee: PHP {calculate_delivery_fee(order_type):.2f}")
-        print(f"TOTAL:        PHP {calculate_grand_total(cart, order_type):.2f}")
-        if not confirm("Place this order?"):
-            print("Order not placed. Your cart is kept.")
-            return
-
-        process_transaction(cart, payment, products, order_type, customer)
-        cart.clear()
-        print(f"\n{LINE}\n{build_receipt(load_data(TRANSACTIONS_FILE)[-1])}\n{LINE}")
-
-    run_menu("Customer Ordering", [
-        ("View menu", view_menu),
-        ("Add item to cart", add_item),
-        ("Remove item from cart", remove_item),
-        ("View cart", view_cart),
-        ("Checkout", checkout),
-    ], back_label="Back to main menu")
-    if cart:
-        print("Your unfinished cart was cleared.")
+            order = self.service.find_receipt(self.txt_find.text())
+            self.txt_receipt.setPlainText(build_receipt(order))
+        except (ValueError, DatabaseError) as error:
+            QMessageBox.warning(self, "KaPe", str(error))
 
 
-# ------------------------------------------------------------------ dashboard
-def show_dashboard():
-    products = load_data(PRODUCTS_FILE)
-    orders = load_data(ORDERS_FILE)
-    transactions = load_data(TRANSACTIONS_FILE)
-
-    # Cancelled orders are excluded from sales figures.
-    cancelled = {o["order_id"] for o in orders if o.get("status") == "Cancelled"}
-    valid = [t for t in transactions if t["order_id"] not in cancelled]
-
-    sold = {}
-    channels = {order_type: [0, 0.0] for order_type in ORDER_TYPES}
-    for transaction in valid:
-        for item in transaction["items"]:
-            sold[item["name"]] = sold.get(item["name"], 0) + item["quantity"]
-        order_type = transaction.get("order_type", "In-Store")
-        if order_type in channels:
-            channels[order_type][0] += 1
-            channels[order_type][1] += transaction["total"]
-
-    total_sales = sum(t["total"] for t in valid)
-    completed_orders = sum(1 for o in orders if o.get("status") == "Completed")
-    online_orders = sum(1 for o in orders
-                        if o.get("order_type", "In-Store") != "In-Store"
-                        and o.get("status") != "Cancelled")
-    recent = list(reversed(transactions))[:10]
-    best_sellers = sorted(sold.items(), key=lambda pair: pair[1], reverse=True)[:5]
-    low_stock = [p for p in products if p["stock"] <= LOW_STOCK_THRESHOLD]
-
-    print(f"\n{LINE}\nDashboard\n{LINE}")
-    print(f"Total sales:      PHP {total_sales:.2f}")
-    print(f"Completed orders: {completed_orders}")
-    print(f"Online orders:    {online_orders}")
-    print(f"Total products:   {len(products)}")
-
-    print("\nSales by order type")
-    for name, (count, total) in channels.items():
-        print(f"  {name:<17}{count:>4} order(s)   PHP {total:>9.2f}")
-
-    print("\nRecent transactions")
-    if not recent:
-        print("  None yet.")
-    for t in recent:
-        print(f"  {t['order_id']}  {t['timestamp']}  {t.get('order_type', 'In-Store'):<16}"
-              f"PHP {t['total']:>8.2f}  {t['payment_method']}")
-
-    print("\nBest-selling products")
-    if not best_sellers:
-        print("  None yet.")
-    for name, count in best_sellers:
-        print(f"  {name:<22}{count} sold")
-
-    print(f"\nLow-stock products (stock of {LOW_STOCK_THRESHOLD} or less)")
-    if not low_stock:
-        print("  None.")
-    for p in low_stock:
-        print(f"  {p['name']:<22}{p['stock']} left")
-
-
-# ----------------------------------------------------------------------- main
 def main():
+    app = QApplication(sys.argv)
     try:
-        initialize_files()
-    except StorageError as error:
-        print(f"Error: {error}")
-        return
-    try:
-        run_menu("KaPe Coffee Shop", [
-            ("Customer Ordering", ordering_menu),
-            ("Dashboard", show_dashboard),
-        ], back_label="Exit")
-    except (EOFError, KeyboardInterrupt):
-        print()
-    print("Thank you for using KaPe. Goodbye!")
+        window = KaPeWindow()
+    except DatabaseError as error:
+        QMessageBox.critical(None, "KaPe", str(error))
+        return 1
+    window.show()
+    return app.exec()
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
