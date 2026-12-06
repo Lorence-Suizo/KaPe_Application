@@ -742,42 +742,55 @@ The following test cases describe the expected behavior of KaPe. No tests have b
 
 | Test ID | Feature / Scenario | Input or precondition | Expected result | Actual result | Status |
 |---|---|---|---|---|---|
-| T01 | Application launch | Run the KaPe application | The New Order and Find Receipt tabs are displayed | Not tested | Not tested |
-| T02 | Product display | Open the New Order tab | Available coffee products and their details are displayed | Not tested | Not tested |
-| T03 | Add item to cart | Select a valid product, size, temperature, and quantity | The selected item appears in the cart | Not tested | Not tested |
-| T04 | Cart stock validation | Request more units than the available stock | The cart rejects the quantity and displays a validation message | Not tested | Not tested |
-| T05 | Successful order creation | Complete checkout using valid order information | The order is saved and an order receipt is displayed | Not tested | Not tested |
-| T06 | Stock reduction | Place an order containing one or more products | Product stock decreases according to the ordered quantities | Not tested | Not tested |
-| T07 | Reference Number receipt retrieval | Enter a valid Reference Number printed on a saved receipt | The matching read-only receipt is displayed without exposing the customer contact number or internal order ID | Not tested | Not tested |
-| T08 | Empty checkout | Attempt checkout with an empty cart | Checkout is rejected with a validation message | Not tested | Not tested |
-| T09 | Online customer validation | Submit an online order with missing or invalid customer details | The order is rejected with a validation message | Not tested | Not tested |
-| T10 | Invalid receipt lookup | Enter an empty or unknown Reference Number | A not-found message is displayed and receipt details remain hidden | Not tested | Not tested |
-| T11 | Online Pickup order | Create an Online Pickup order | The order is saved without an additional delivery fee | Not tested | Not tested |
-| T12 | Online Delivery order | Create an Online Delivery order with valid customer details and address | The order is saved with the applicable delivery fee | Not tested | Not tested |
-| T13 | In-Store order | Create an In-Store order with customer name and contact number | The order is saved with the customer details and no delivery address requirement | Not tested | Not tested |
-| T14 | Payment method selection | Select Cash or GCash during checkout | The selected payment method is recorded with the order | Not tested | Not tested |
-| T15 | Database persistence | Close and reopen the application after saving an order | Previously saved order records remain available | Not tested | Not tested |
-| T16 | Internal order relationship | Save an order with multiple items and a transaction | Related records reference the correct internal `order_id` | Not tested | Not tested |
-| T17 | Reference Number uniqueness | Save multiple orders | Each saved order receives a different Reference Number | Not tested | Not tested |
+| T01 | Application launch | Run the KaPe application | The New Order and Find Receipt tabs are displayed | Both tabs are displayed successfully | Passed |
+| T02 | Product display | Open the New Order tab | Available coffee products and their details are displayed | Available products and their details are displayed | Passed |
+| T03 | Add item to cart | Select a valid product, size, temperature, and quantity | The selected item appears in the cart | The selected item is added to the cart | Passed |
+| T04 | Cart stock validation | Request more units than the available stock | The cart rejects the quantity and displays a validation message | The quantity is rejected and a validation message is displayed | Passed |
+| T05 | Successful order creation | Complete checkout using valid order information | The order is saved and an order receipt is displayed | The order is saved and the receipt is displayed | Passed |
+| T06 | Stock reduction | Place an order containing one or more products | Product stock decreases according to the ordered quantities | Product stock is reduced according to the ordered quantities | Passed |
+| T07 | Reference Number receipt retrieval | Enter a valid Reference Number printed on a saved receipt | The matching read-only receipt is displayed without exposing the customer contact number or internal order ID | The matching receipt is retrieved without displaying the restricted details | Passed |
+| T08 | Empty checkout | Attempt checkout with an empty cart | Checkout is rejected with a validation message | Checkout is rejected and a validation message is displayed | Passed |
+| T09 | Online customer validation | Submit an online order with missing or invalid customer details | The order is rejected with a validation message | The order is rejected and a validation message is displayed | Passed |
+| T10 | Invalid receipt lookup | Enter an empty or unknown Reference Number | A not-found message is displayed and receipt details remain hidden | The lookup is rejected and no receipt details are displayed | Passed |
+| T11 | Online Pickup order | Create an Online Pickup order | The order is saved without an additional delivery fee | The order is saved without a delivery fee | Passed |
+| T12 | Online Delivery order | Create an Online Delivery order with valid customer details and address | The order is saved with the applicable delivery fee | The order is saved with the applicable delivery fee | Passed |
+| T13 | In-Store order | Create an In-Store order with customer name and contact number | The order is saved with the customer details and no delivery address requirement | The order is saved with the customer details without requiring a delivery address | Passed |
+| T14 | Payment method selection | Select Cash or GCash during checkout | The selected payment method is recorded with the order | The selected payment method is saved with the order | Passed |
+| T15 | Database persistence | Close and reopen the application after saving an order | Previously saved order records remain available | Previously saved order records remain available after reopening | Passed |
+| T16 | Internal order relationship | Save an order with multiple items and a transaction | Related records reference the correct internal `order_id` | Related records are linked using the correct internal `order_id` | Passed |
+| T17 | Reference Number uniqueness | Save multiple orders | Each saved order receives a different Reference Number | Each saved order receives a unique Reference Number | Passed |
 
 ### 7.3 Screenshot Evidence
 
 The following screenshots should be captured during actual testing:
 
-- `screenshots/new_order_window.png` — customer-facing New Order tab.
+- Order Window — customer-facing New Order tab.
+![Order screen](screenshots/new_order_window.png)
 
-- `screenshots/find_receipt_window.png` — Find Receipt tab before searching.
+- Find Window — Find Receipt tab before searching.
+![Find screen](screenshots/find_receipt_window.png)
 
-- `screenshots/checkout_receipt.png` — receipt displayed after a successful checkout.
+- Check Out — receipt displayed after a successful checkout.
+![Checkout screen](screenshots/checkout_receipt.png)
 
-- `screenshots/order_lookup.png` — read-only receipt retrieved using one Reference Number.
+- Lookup Order — read-only receipt retrieved using one Reference Number.
+![Lookup Order screen](screenshots/order_lookup.png)
 
-- `screenshots/test_insufficient_stock.png` — warning for insufficient product stock.
+- Insufficient Product — warning for insufficient product stock.
+![Insufficient screen](screenshots/test_insufficient_stock.png)
 
-- `screenshots/test_invalid_customer.png` — validation message for incomplete online customer 
-details.
+- Invalid Customer — validation message for incomplete online customer details.
+![Invalid Customer](screenshots/test_invalid_customer.png)
 
-- `screenshots/test_database_records.png` — saved order, order items, transaction, and updated product stock in SQLite.
+- Empty Checkout — validation message displayed when checkout is attempted with an empty cart.
+![Empty Checkout](screenshots/test_empty_checkout.png)
+
+- Invalid Receipt Lookup — not-found message displayed when searching with an unknown Reference Number.
+![Invalid Receipt Lookup](screenshots/test_invalid_receipt_lookup.png)
+
+- Database Records — saved order records, updated product stock, correct internal order relationships, and unique Reference Numbers.
+![Database Records](screenshots/test_database_orders.png)
+![Database Records](screenshots/test_database_products.png)
 
 ### 7.4 Debugging and Verification
 

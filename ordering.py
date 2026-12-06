@@ -150,7 +150,7 @@ class Order:
 
     def payment_status(self):
         """Cash and GCash are only recorded; no payment gateway checks them."""
-        return "Recorded - Not Gateway Verified"
+        return "Recorded"
 
     @property
     def subtotal(self):
