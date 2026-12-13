@@ -1,214 +1,193 @@
 import sys
 
 from PyQt6.QtCore import Qt
-from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QLabel, QLineEdit,
-                             QMessageBox, QPushButton, QSpinBox, QTableWidget,
-                             QTableWidgetItem, QTabWidget, QTextEdit, QWidget)
+from PyQt6.QtWidgets import QApplication, QMessageBox, QStackedWidget, QWidget
 
 from database import DatabaseError
-from ordering import (DRINK_SIZES, ORDER_CLASSES, ORDER_TYPES, PAYMENT_METHODS, SIZE_EXTRA,
-                      TEMPERATURES, Cart, Customer)
-from transactions import OrderService, build_receipt
+from ordering import Cart
+from login_page import LoginPage
+from order_page import OrderPage
+from orders_page import MyOrdersPage
+from receipt_page import ReceiptPage
+from ui import label, make_button, put
+from transactions import AccountService, OrderService
 
-MONO = "QLabel, QTextEdit { font-family: Consolas, monospace; }"
-
-
-# ------------------------------------------------------------ widget helpers
-def label(parent, text, x, y, w=150):
-    QLabel(text, parent).setGeometry(x, y, w, 15)
-
-
-def place(widget, parent, x, y, w, h=22):
-    """Put a widget on a page at x, y with width w (like setBounds in Swing)."""
-    widget.setParent(parent)
-    widget.setGeometry(x, y, w, h)
-    return widget
-
-
-def make_table(parent, headers, x, y, w, h):
-    table = place(QTableWidget(0, len(headers)), parent, x, y, w, h)
-    table.setHorizontalHeaderLabels(headers)
-    table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-    table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
-    table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
-    table.horizontalHeader().setStretchLastSection(True)
-    return table
-
-
-def fill(table, rows):
-    table.setRowCount(0)
-    for row in rows:
-        r = table.rowCount()
-        table.insertRow(r)
-        for c, value in enumerate(row):
-            table.setItem(r, c, QTableWidgetItem(str(value)))
+STYLE = """
+QWidget { background: #FAF5EE; color: #2B1D14; font-size: 14px; }
+QLabel { background: transparent; }
+QWidget#header { background: #6F4E37; }
+QWidget#header QLabel { color: #FFFFFF; }
+QLabel#title { font-size: 22px; font-weight: bold; }
+QLabel#status { font-size: 14px; }
+QLabel#total { font-weight: bold; font-size: 15px; }
+QLabel#hint { color: #B3402E; font-weight: bold; }
+QLabel#panel { font-size: 18px; font-weight: bold; color: #6F4E37; }
+QLabel#hintsmall { color: #8A7D70; font-size: 12px; }
+QLabel#caption { color: #8A7D70; font-size: 11px; }
+QLabel#photo { background: #F0E6D8; border: 1px solid #E3D3BC; border-radius: 8px; }
+QLabel#detailname { font-size: 22px; font-weight: bold; color: #6F4E37; }
+QLabel#detailprice { font-size: 16px; font-weight: bold; color: #8A4F0F; }
+QLabel#detailkey { font-size: 14px; font-weight: bold; color: #6F4E37; }
+QLabel#ok { color: #3F7D4E; font-weight: bold; }
+QLabel#warn { color: #B3402E; font-weight: bold; }
+QWidget#summary { background: #F0E6D8; border: 2px solid #C8873A; border-radius: 8px; }
+QLabel#sumlabel { font-size: 15px; }
+QLabel#sumvalue { font-size: 16px; font-weight: bold; }
+QLabel#totallabel { font-size: 22px; font-weight: bold; color: #6F4E37; }
+QLabel#grand { font-size: 32px; font-weight: bold; color: #8A4F0F; }
+QPushButton { background: #6F4E37; color: #FFFFFF; border: none; border-radius: 6px; padding: 6px 12px; }
+QPushButton:hover { background: #5A3E2B; }
+QPushButton:disabled { background: #D9CFC2; color: #8A7D70; }
+QPushButton#accent { background: #C8873A; color: #2B1D14; font-weight: bold; }
+QPushButton#accent:hover { background: #B4772F; }
+QPushButton#danger { background: #B3402E; }
+QPushButton#danger:hover { background: #983526; }
+QPushButton#danger:disabled { background: #D9CFC2; color: #8A7D70; }
+QPushButton#light { background: #FAF5EE; color: #6F4E37; font-weight: bold; }
+QPushButton#light:hover { background: #F0E6D8; }
+QPushButton#nav { background: transparent; color: #6F4E37; border-radius: 0; border-bottom: 3px solid transparent; font-size: 15px; }
+QPushButton#nav:hover { background: #F0E6D8; }
+QPushButton#nav[active="true"] { border-bottom: 3px solid #C8873A; font-weight: bold; }
+QPushButton#nav:disabled { background: transparent; color: #A89B8C; }
+QLineEdit, QComboBox, QSpinBox, QTextEdit { background: #FFFFFF; border: 1px solid #E3D3BC; border-radius: 6px; padding: 4px 8px; }
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QTextEdit:focus { border: 1px solid #C8873A; }
+QLineEdit:disabled { background: #EFE8DE; color: #8A7D70; }
+QTableWidget { background: #FFFFFF; alternate-background-color: #F0E6D8; gridline-color: #E3D3BC; border: 1px solid #E3D3BC; selection-background-color: #C8873A; selection-color: #2B1D14; }
+QHeaderView::section { background: #E3D3BC; color: #2B1D14; padding: 6px; border: none; font-weight: bold; }
+QWidget#gate, QWidget#backdrop { background: #2B1D14; }
+QWidget#gate QLabel { color: #FAF5EE; }
+QWidget#gate QMessageBox QLabel { color: #2B1D14; font-size: 14px; }
+QLabel#badge { background: #C8873A; color: #2B1D14; font-size: 44px; font-weight: bold; border-radius: 45px; }
+QLabel#brand { font-size: 34px; font-weight: bold; }
+QLabel#tagline { color: #C8873A; font-size: 14px; }
+QLabel#heading { font-size: 22px; font-weight: bold; }
+QLabel#subheading { color: #BFAE9C; font-size: 13px; }
+QLabel#small { color: #BFAE9C; font-size: 13px; }
+QLabel#or { color: #BFAE9C; font-size: 12px; }
+QLabel#line { background: #6F4E37; }
+QLabel#note { color: #C8873A; font-size: 13px; }
+QWidget#gate QLineEdit { background: #3A2A20; color: #FAF5EE; border: 1px solid #6F4E37; border-radius: 8px; padding: 6px 12px; placeholder-text-color: #9C8B7A; }
+QWidget#gate QLineEdit:focus { border: 1px solid #C8873A; }
+QWidget#gate QPushButton { border-radius: 8px; font-size: 15px; }
+QWidget#gate QPushButton#accent { background: #C8873A; color: #2B1D14; font-weight: bold; }
+QWidget#gate QPushButton#accent:hover { background: #D99A4E; }
+QWidget#gate QPushButton#accent:disabled { background: #4A382C; color: #8C7B6B; }
+QWidget#gate QPushButton#linkright { background: transparent; color: #C8873A; font-size: 12px; padding: 0; text-align: right; }
+QWidget#gate QPushButton#linkright:hover { color: #E3A55C; }
+QWidget#gate QLabel#ruletitle { color: #BFAE9C; font-size: 13px; font-weight: bold; }
+QWidget#gate QLabel#rule { font-size: 13px; }
+QWidget#gate QPushButton#outline { background: transparent; color: #FAF5EE; border: 1px solid #FAF5EE; }
+QWidget#gate QPushButton#outline:hover { background: #3A2A20; }
+QWidget#gate QPushButton#link { background: transparent; color: #C8873A; font-weight: bold; font-size: 13px; padding: 0; }
+QWidget#gate QPushButton#link:hover { color: #E3A55C; }
+QWidget#gate QPushButton#eye { background: transparent; color: #C8873A; font-size: 12px; padding: 0; }
+"""
 
 
 class KaPeWindow(QWidget):
     def __init__(self):
         super().__init__()
-        self.service = OrderService()   # business layer (it owns the repositories)
-        self.service.start()            # creates kape.db and the sample products if needed
+        self.order_service = OrderService()
+        self.account_service = AccountService()
+        self.order_service.start()
+        self.user = None
+        self.in_app = False
         self.cart = Cart()
 
         self.setWindowTitle("KaPe Coffee Shop")
-        self.setFixedSize(640, 780)
-        tabs = QTabWidget(self)
-        tabs.setGeometry(0, 0, 640, 780)
-        self.order_page, self.receipt_page = QWidget(), QWidget()
-        tabs.addTab(self.order_page, "New Order")
-        tabs.addTab(self.receipt_page, "Find Receipt")
-        self.build_order_page()
-        self.build_receipt_page()
+        self.setFixedSize(1200, 720)
+        self.setStyleSheet(STYLE)
 
-        self.load_products()
-        self.order_type_changed()
+        self.header = put(QWidget(), self, 0, 0, 1200, 64)
+        self.header.setObjectName("header")
+        label(self.header, "KaPe Coffee Shop", 20, 14, 320, 36, "title")
+        self.lbl_status = label(self.header, "Guest", 640, 22, 310, 22, "status")
+        self.lbl_status.setAlignment(Qt.AlignmentFlag.AlignRight)
+        self.btn_show_login = put(make_button("Log in", "light"), self.header, 970, 14, 100, 36)
+        self.btn_show_register = put(make_button("Register", "light"), self.header, 1080, 14, 100, 36)
+        self.btn_logout = put(make_button("Log out", "light"), self.header, 1080, 14, 100, 36)
 
-    # ----------------------------------------------------------- New Order tab
-    def build_order_page(self):
-        page = self.order_page
-        self.tbl_products = make_table(page, ["Code", "Name", "Price", "Stock"], 15, 10, 610, 170)
+        self.nav_bar = put(QWidget(), self, 0, 66, 1200, 44)
+        self.btn_nav_order = put(make_button("New Order", "nav"), self.nav_bar, 20, 4, 140, 36)
+        self.btn_nav_orders = put(make_button("My Orders", "nav"), self.nav_bar, 170, 4, 190, 36)
+        self.btn_nav_receipt = put(make_button("Find Receipt", "nav"), self.nav_bar, 370, 4, 150, 36)
+        self.nav_buttons = {"order": self.btn_nav_order, "orders": self.btn_nav_orders,
+                            "receipt": self.btn_nav_receipt}
 
-        label(page, "Product Code", 15, 190)
-        label(page, "Size", 175, 190)
-        label(page, "Temperature", 335, 190)
-        label(page, "Quantity", 495, 190, 100)
-        self.txt_code = place(QLineEdit(), page, 15, 205, 150)
-        self.cmb_size = place(QComboBox(), page, 175, 205, 150)
-        self.cmb_size.addItems([f"{s} (+{SIZE_EXTRA[s]:.0f})" if SIZE_EXTRA[s] else s
-                                for s in DRINK_SIZES])
-        self.cmb_temp = place(QComboBox(), page, 335, 205, 150)
-        self.cmb_temp.addItems(TEMPERATURES)
-        self.spn_qty = place(QSpinBox(), page, 495, 205, 110)
-        self.spn_qty.setRange(1, 99)
+        self.stack = put(QStackedWidget(), self, 20, 114, 1160, 570)
+        self.pages = {"order": OrderPage(self), "orders": MyOrdersPage(self),
+                      "receipt": ReceiptPage(self)}
+        for page in self.pages.values():
+            self.stack.addWidget(page)
 
-        self.btn_add = place(QPushButton("Add to Cart"), page, 15, 240, 150, 24)
-        self.btn_remove = place(QPushButton("Remove"), page, 175, 240, 150, 24)
-        self.btn_clear = place(QPushButton("Clear Cart"), page, 335, 240, 150, 24)
+        self.backdrop = put(QWidget(), self, 0, 0, 1200, 720)
+        self.backdrop.setObjectName("backdrop")
+        self.gate = put(LoginPage(self), self.backdrop, 100, 0, 1000, 720)
 
-        self.tbl_cart = make_table(page, ["Item", "Options", "Qty", "Subtotal"], 15, 275, 610, 140)
-        self.lbl_total = place(QLabel(""), page, 15, 420, 610, 20)
+        self.btn_nav_order.clicked.connect(lambda: self.show_page("order"))
+        self.btn_nav_orders.clicked.connect(lambda: self.show_page("orders"))
+        self.btn_nav_receipt.clicked.connect(lambda: self.show_page("receipt"))
+        self.btn_show_login.clicked.connect(self.open_login)
+        self.btn_show_register.clicked.connect(self.open_register)
+        self.btn_logout.clicked.connect(self.logout)
 
-        label(page, "Order Type", 15, 450)
-        label(page, "Payment", 175, 450)
-        self.cmb_type = place(QComboBox(), page, 15, 465, 150)
-        self.cmb_type.addItems(ORDER_TYPES)
-        self.cmb_pay = place(QComboBox(), page, 175, 465, 150)
-        self.cmb_pay.addItems(PAYMENT_METHODS)
+        self.show_gate()
 
-        label(page, "Customer Name", 15, 500)
-        label(page, "Contact Number", 220, 500)
-        self.txt_name = place(QLineEdit(), page, 15, 515, 190)
-        self.txt_contact = place(QLineEdit(), page, 220, 515, 190)
-        label(page, "Delivery Address", 15, 550)
-        self.txt_address = place(QLineEdit(), page, 15, 565, 395)
+    def say(self, text):
+        QMessageBox.information(self, "KaPe", text)
 
-        self.btn_checkout = place(QPushButton("Checkout"), page, 15, 610, 150, 28)
+    def show_page(self, name):
+        self.stack.setCurrentWidget(self.pages[name])
+        self.pages[name].refresh()
+        for key, button in self.nav_buttons.items():
+            button.setProperty("active", key == name)
+            button.style().unpolish(button)
+            button.style().polish(button)
 
-        self.tbl_products.cellClicked.connect(self.pick_product)
-        self.btn_add.clicked.connect(self.add_item)
-        self.btn_remove.clicked.connect(self.remove_item)
-        self.btn_clear.clicked.connect(self.clear_cart)
-        self.btn_checkout.clicked.connect(self.checkout)
-        self.cmb_type.currentTextChanged.connect(self.order_type_changed)
+    def show_gate(self):
+        self.in_app = False
+        self.login_changed()
+        self.gate.reset()
 
-    def load_products(self):
-        products = [p for p in self.service.products.all() if p.is_orderable()]
-        fill(self.tbl_products, [(p.code, p.name, f"{p.price:.2f}", p.stock) for p in products])
+    def open_login(self):
+        self.show_gate()
+        self.gate.show_view("login")
 
-    def load_cart(self):
-        fill(self.tbl_cart, [(i.name, i.options(), i.quantity, f"{i.subtotal:.2f}")
-                             for i in self.cart.items])
-        fee = ORDER_CLASSES[self.cmb_type.currentText()].delivery_charge
-        self.lbl_total.setText(f"Subtotal {self.cart.subtotal:.2f} + Delivery {fee:.2f} = "
-                               f"PHP {self.cart.subtotal + fee:.2f}")
+    def open_register(self):
+        self.show_gate()
+        self.gate.show_view("register")
 
-    def order_type_changed(self, *_):
-        order_type = self.cmb_type.currentText()
-        self.txt_address.setEnabled(order_type == "Online Delivery")
-        self.load_cart()
+    def login_changed(self):
+        user = self.user
+        self.lbl_status.setText(f"Logged in as {user.username}" if user else "Guest")
+        for widget in (self.header, self.nav_bar, self.stack):
+            widget.setVisible(self.in_app)
+        self.backdrop.setVisible(not self.in_app)
+        self.gate.setVisible(not self.in_app)
+        self.btn_show_login.setVisible(self.in_app and user is None)
+        self.btn_show_register.setVisible(self.in_app and user is None)
+        self.btn_logout.setVisible(self.in_app and user is not None)
+        self.btn_nav_orders.setEnabled(user is not None)
+        self.btn_nav_orders.setText("My Orders" if user else "My Orders (log in)")
+        self.pages["order"].fill_customer()
+        self.pages["orders"].refresh()
+        self.pages["receipt"].reset()
 
-    def pick_product(self, row, _column):
-        self.txt_code.setText(self.tbl_products.item(row, 0).text())
+    def enter_app(self, user):
+        self.user = user
+        self.in_app = True
+        self.login_changed()
+        self.show_page("order")
 
-    def add_item(self):
-        try:
-            product = self.service.products.find(self.txt_code.text().strip().upper())
-            if product is None:
-                raise ValueError("Enter a product code or click a product in the table")
-            self.cart.add(product, DRINK_SIZES[self.cmb_size.currentIndex()],
-                          self.cmb_temp.currentText(), self.spn_qty.value())
-            self.load_cart()
-        except (ValueError, DatabaseError) as error:
-            QMessageBox.warning(self, "KaPe", str(error))
-
-    def remove_item(self):
-        try:
-            self.cart.remove(self.tbl_cart.currentRow())  # -1 when nothing is selected
-            self.load_cart()
-        except ValueError:
-            QMessageBox.warning(self, "KaPe", "Click an item in the cart first")
-
-    def clear_cart(self):
+    def logout(self):
+        self.user = None
         self.cart.clear()
-        self.txt_code.setText("")
-        self.load_cart()
-
-    def checkout(self):
-        try:
-            order_type = self.cmb_type.currentText()
-            customer = Customer(self.txt_name.text(), self.txt_contact.text(),
-                                self.txt_address.text() if order_type == "Online Delivery" else "")
-            order = self.service.build_order(self.cart, order_type,
-                                             self.cmb_pay.currentText(), customer)
-            answer = QMessageBox.question(self, "Checkout",
-                                          f"Place order?\nTotal: PHP {order.total:.2f}")
-            if answer != QMessageBox.StandardButton.Yes:
-                return
-            self.service.place_order(order)
-            self.cart.clear()
-            for field in (self.txt_code, self.txt_name, self.txt_contact, self.txt_address):
-                field.setText("")
-            self.load_cart()
-            self.load_products()
-            self.show_text("Receipt", build_receipt(order))
-        except (ValueError, DatabaseError) as error:
-            QMessageBox.warning(self, "KaPe", str(error))
-
-    def show_text(self, title, text):
-        dialog = QMessageBox(self)
-        dialog.setWindowTitle(title)
-        dialog.setText(text)
-        dialog.setStyleSheet(MONO)
-        # lets the customer select and copy the Reference Number
-        dialog.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        dialog.exec()
-
-    # -------------------------------------------------------- Find Receipt tab
-    def build_receipt_page(self):
-        page = self.receipt_page
-        label(page, "Reference Number (type it exactly as printed on the receipt)", 15, 15, 500)
-        self.txt_find = place(QLineEdit(), page, 15, 32, 380)
-        self.btn_find = place(QPushButton("Find Receipt"), page, 405, 30, 130, 26)
-        label(page, "Receipt", 15, 70)
-        self.txt_receipt = place(QTextEdit(), page, 15, 90, 610, 480)
-        self.txt_receipt.setReadOnly(True)
-        self.txt_receipt.setStyleSheet(MONO)
-
-        self.btn_find.clicked.connect(self.find_receipt)
-        self.txt_find.returnPressed.connect(self.find_receipt)
-
-    def find_receipt(self):
-        self.txt_receipt.setPlainText("")  # never leave an old receipt on screen
-        try:
-            order = self.service.find_receipt(self.txt_find.text())
-            self.txt_receipt.setPlainText(build_receipt(order))
-        except (ValueError, DatabaseError) as error:
-            QMessageBox.warning(self, "KaPe", str(error))
+        self.show_gate()
 
 
 def main():
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     try:
         window = KaPeWindow()
     except DatabaseError as error:
