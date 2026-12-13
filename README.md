@@ -1,4 +1,4 @@
-KaPe: Coffee Shop Ordering System
+# KaPe: Coffee Shop Ordering System
 
 A customer-facing desktop application for ordering coffee, built with Python, PyQt6, and SQLite. Customers can order as a guest or with an account, check out with VAT, and get a receipt with a unique Reference Number. Drink availability follows the ingredients in stock.
 
