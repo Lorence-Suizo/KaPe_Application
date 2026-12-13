@@ -820,6 +820,7 @@ Validation errors are handled by the service layer and shown as user-friendly me
 
 The graphical interface is built on top of the account, ownership, and database layers. This section describes the final interface.
 
+
 ### 5.1 Screen Layout
 
 `KaPeWindow` inherits from `QWidget`. The window has a fixed size of 1200 x 720 pixels (`setFixedSize`), and every widget is placed at a fixed x, y, width, and height with `setGeometry`; no layout managers are used, so the user cannot resize the window. The welcome screen is a fixed 1000 x 720 area centered on a dark backdrop that covers the whole window. After the welcome screen, the window contains:
@@ -832,11 +833,9 @@ There is no status line. Changes are confirmed with an information pop-up (`KaPe
 
 The window uses a single style sheet (colors, fonts, button styles, table styles) so that every page has the same appearance.
 
-**Login screen (shown first):** a dark coffee-colored screen, styled after a mobile login screen, in a 1000 x 720 area. The form elements are centered at x = 320 with a width of 360 pixels. There are no Google or Apple sign-in buttons and no "Remember me". The logo area shows `assets/kape_icon.png` when that file exists; otherwise a "K" badge is drawn.
+**Login screen (shown first):** a dark coffee-colored screen, styled after a mobile login screen, in a 1000 x 720 area. The form elements are centered at x = 320 with a width of 360 pixels. There are no Google or Apple sign-in buttons and no "Remember me". The logo is shown.
 
-![Login window](screenshots/login_window.png)
-
-*login_window.png:* The default screen when the application starts. It shows the Log in form, the Forgot Password? link, the Continue as Guest button, and the Sign Up link.
+- Login window — the initial login screen with the username and password fields, Forgot Password link, Log in button, Continue as Guest button, and Sign Up link. ![Login window](screenshots/login_window.png)
 
 | Element | x | y | Width | Height |
 |---|---|---|---|---|
@@ -850,39 +849,27 @@ The window uses a single style sheet (colors, fonts, button styles, table styles
 
 The registration form is not shown on the welcome screen. It appears only after the user clicks **Sign Up**, and it replaces the login form. It has a password box and a **Confirm password** box, and the password rules are listed on the right side of the form.
 
-![Registration window](screenshots/register_window.png)
-
-*register_window.png:* The registration form with all required fields: username, password, confirm password, full name, contact number, and the optional address.
+- Registration window — the registration form with the account details and password fields. ![Registration window](screenshots/register_window.png)
 
 Each rule is shown as text in the screen, not in a pop-up. A rule that is met starts with a check mark and is green; a rule that is missing starts with a cross and is red. All eight rules are visible at the same time and update after every typed character, including when the username or the confirm password changes. The **Register** button stays disabled until all eight rules are green.
 
-![Password rules](screenshots/register_rules.png)
-
-*register_rules.png:* The registration form with the password rules. Each rule is green when it is met and red when it is missing, and Register stays disabled until all rules are green.
+- Password rules — the eight password requirements displayed beside the registration form, with their status updating while typing. ![Password rules](screenshots/register_rules.png)
 
 The **Forgot Password?** link opens a reset form in the same place. The user enters the username and the contact number saved on the account, then a new password and its confirmation. The same eight rules are listed and updated while typing, and the **Reset Password** button stays disabled until all are green. **Back to Log in** returns to the login form.
 
-![Reset password window](screenshots/reset_password_window.png)
-
-*reset_password_window.png:* The Reset Password form with the username, contact number, new password, and the password rules.
+- Reset Password window — the password reset form with the username, contact number, new password, and confirmation fields. ![Reset password window](screenshots/reset_password_window.png)
 
 The **Log in** link switches back to the login form. Each password box has its own Show/Hide button. The application opens on this screen, and the header buttons and the navigation row stay hidden until the user logs in or chooses Continue as Guest. Registering or resetting a password does not log the user in; it returns to the login form, fills in the username, and shows a pop-up. The password rules are listed in section 6.3.
 
-![Registration success](screenshots/register_success.png)
-
-*register_success.png:* The pop-up shown after a successful registration. The user returns to the login form with the new username filled in.
+- Registration success — the login screen after successful account registration, with the confirmation message displayed. ![Registration success](screenshots/register_success.png)
 
 **Header and navigation (after the welcome screen):**
 
 For a logged-in user the header reads `Logged in as ana` with a `[Log out]` button, and My Orders is enabled. For a guest, My Orders is disabled and its label reads "My Orders (log in)". A guest can press Log in or Register in the header to return to the welcome screen; the cart is kept. Log out also returns to the welcome screen. Every login or logout also resets the Find Receipt page to its empty state, so a receipt found as a guest is not left on the screen for the next account.
 
-![New Order (logged in)](screenshots/new_order_logged_in.png)
+- New Order (logged in) — the New Order page after logging in. The header shows the username and the Log out button, and My Orders is enabled. ![New Order (logged in)](screenshots/new_order_logged_in.png)
 
-*new_order_logged_in.png:* The New Order page after logging in. The header shows the username and the Log out button, and My Orders is enabled.
-
-![New Order (guest)](screenshots/new_order_guest.png)
-
-*new_order_guest.png:* The New Order page after choosing Continue as Guest. The header shows Guest, and My Orders is disabled because a guest has no order history.
+- New Order (guest) — the New Order page after choosing Continue as Guest. The header shows Guest, and My Orders is disabled because a guest has no order history. ![New Order (guest)](screenshots/new_order_guest.png)
 
 **New Order page:** the page is split into two columns. The menu is on the left. The order list and the price breakdown are on the right, and the breakdown is the largest and most highlighted part of the screen.
 
@@ -900,43 +887,29 @@ For a logged-in user the header reads `Logged in as ana` with a `[Log out]` butt
 
 The breakdown box lists the drinks at their base price, the size extras, VAT(14%), and the delivery fee (a fixed PHP 100.00 only for Online Delivery), then the total in large bold text. The amounts above the line always add up to the total. The Unit column of the order list already includes the size extra, so Amount is Unit multiplied by Qty. For a logged-in user, name, contact, and address are pre-filled from the account and can be changed for this order.
 
-![New Order window](screenshots/new_order_window.png)
+- New Order window — the New Order page with the menu, the order list, the price breakdown with VAT, and the total. ![New Order window](screenshots/new_order_window.png)
 
-*new_order_window.png:* The New Order page with the menu, the order list, the price breakdown with VAT, and the total.
-
-![Online Delivery order](screenshots/order_delivery.png)
-
-*order_delivery.png:* The New Order page with Online Delivery selected. The address field is enabled and the delivery fee of PHP 100.00 is added to the total.
+- Online Delivery order — the New Order page with Online Delivery selected. The address field is enabled and the delivery fee of PHP 100.00 is added to the total. ![Online Delivery order](screenshots/order_delivery.png)
 
 **What the customer cannot see.** The menu has no stock column and no quantity appears anywhere in the customer's screens or messages. A drink that cannot be made is still listed, but its cells are greyed out, its description reads "Currently unavailable", and its cells have no item flags (`Qt.ItemFlag.NoItemFlags`), so it cannot be clicked or selected. It is also left out of the Drink box, so it cannot be added to the cart.
 
-![Unavailable drink](screenshots/unavailable_drink.png)
-
-*unavailable_drink.png:* A drink that cannot be made is greyed out and its description reads Currently unavailable. It cannot be selected or ordered.
+- Unavailable drink — a drink that cannot be made is greyed out and its description reads Currently unavailable. It cannot be selected or ordered. ![Unavailable drink](screenshots/unavailable_drink.png)
 
 **Product images and details.** Each menu row shows a small image (52 x 52 pixels) and the first sentence of the description. The program looks for `assets/<code>.png` (for example `assets/P002.png`); if there is none, it uses `assets/kape_icon.png`; if that is also missing, it draws a colored square with the first letter of the drink. Selecting a drink and pressing **View Details**, or double-clicking the row, opens a separate details window (`ProductDialog`) with a larger image, the name, the price and size extras, the temperatures served, the full description, the lactose information (green for lactose-free, red when it contains lactose), and the allergens. It shows no stock information.
 
-![Product details](screenshots/product_details.png)
-
-*product_details.png:* The product details window showing the price, temperatures, description, lactose information, and allergens of a drink.
+- Product details — the product details window showing the price, temperatures, description, lactose information, and allergens of a drink. ![Product details](screenshots/products_details.png)
 
 **Temperatures.** Each drink lists the temperatures it is served at in the `temperatures` column. When a drink is selected, the temperature box offers only those choices: Iced Coffee offers only Iced and Cappuccino offers only Hot. `Cart.add()` repeats the check, so a wrong temperature is rejected even without the GUI.
 
 **Checkout confirmation and receipt.** Pressing **Checkout** does not show only a total. It opens a confirmation pop-up (`confirm_order()`) with the full breakdown of the purchase in the style of the receipt: each item with its size, temperature, and amount, then Total Price, VAT(14%), Delivery Charges, and Grand Total, with the buttons **Place Order** and **Back**. After **Place Order**, the order is saved and the receipt window (`ReceiptDialog`, 500 x 670) opens. The receipt window has **Save as Image** and **Close**.
 
-![Checkout confirmation](screenshots/checkout_confirmation.png)
-
-*checkout_confirmation.png:* The confirmation pop-up with the full breakdown of the order, shown before the customer presses Place Order.
+- Checkout confirmation — the confirmation pop-up with the full breakdown of the order, shown before the customer presses Place Order. ![Checkout confirmation](screenshots/checkout_confirmation.png)
 
 The receipt follows the layout of a store receipt: brown bars at the top and bottom, the date, the logo, the title, the reference, a shaded block with the items, the totals, and the delivery address and contact person at the bottom. It is built as HTML by `build_receipt_html()` in `transactions.py`, shown in a `QTextEdit`, and saved as a PNG by drawing the same `QTextDocument` onto a `QPixmap`. There is no "PAID" stamp, because the payment is only recorded and not verified by a gateway. The receipt for a cancelled order says "This order was cancelled".
 
-![Checkout receipt](screenshots/checkout_receipt.png)
+- Checkout receipt — the receipt window after a successful checkout, showing the Reference Number and the order details. ![Checkout receipt](screenshots/checkout_receipt.png)
 
-*checkout_receipt.png:* The receipt window after a successful checkout, showing the Reference Number and the order details.
-
-![Receipt saved](screenshots/receipt_saved.png)
-
-*receipt_saved.png:* The pop-up shown after the receipt is saved as an image, with the path of the saved file.
+- Receipt saved — the pop-up shown after the receipt is saved as an image, with the path of the saved file. ![Receipt saved](screenshots/receipt_saved.png)
 
 **My Orders page (logged-in only):** the order list is on the left and the selected order is on the right.
 
@@ -951,25 +924,18 @@ The receipt follows the layout of a store receipt: brown bars at the top and bot
 
 The view filter has three choices: **Most recent** (newest first), **Oldest** (oldest first), and **Cancelled** (only cancelled orders). The buttons follow the order rules: Update Order and Cancel Order are enabled only for a Pending order, and Delete Order is enabled only for a Cancelled order. The service still checks the rules if a button is used incorrectly. The receipt on this page shows the contact number and address, because the user owns the order.
 
-![My Orders window](screenshots/my_orders_window.png)
+- My Orders window — the order history of a logged-in user with one order selected. Its receipt and customer details are shown on the right. ![My Orders window](screenshots/my_orders_window.png)
 
-*my_orders_window.png:* The order history of a logged-in user with one order selected. Its receipt and customer details are shown on the right.
+- Cancelled order — a cancelled order in My Orders. Update Order and Cancel Order are disabled and Delete Order is enabled. ![Cancelled order](screenshots/my_orders_cancelled.png)
 
-![Cancelled order](screenshots/my_orders_cancelled.png)
-
-*my_orders_cancelled.png:* A cancelled order in My Orders. Update Order and Cancel Order are disabled and Delete Order is enabled.
-
-![Order updated](screenshots/order_updated.png)
-
-*order_updated.png:* The pop-up shown after the customer details of a Pending order are updated.
+- Order updated — the pop-up shown after the customer details of a Pending order are updated. ![Order updated](screenshots/order_updated.png)
 
 **Find Receipt page (guest or logged-in):**
 
-When a receipt is found, it is shown in the receipt area of the page and also in the receipt window, which has the Save as Image button. This page never has edit, cancel, or delete buttons. A logged-in owner who wants to change an order opens it from My Orders. A receipt found here for any order hides the contact number and the delivery address, because anyone who has the Reference Number can view it.
+When a receipt is found, it is shown in the receipt area of the page and also in the receipt window, which has the Save as Image button. This page never has edit, cancel, or delete buttons. A logged-in owner who wants to change an order opens it from My Orders. A receipt found here for any order hides the contact number and the delivery address, because anyone with the Reference Number can view it.
 
-![Find Receipt window](screenshots/find_receipt_window.png)
+- Find Receipt window — the Find Receipt page after entering a valid Reference Number. This page works for guests and for logged-in users. ![Find Receipt window](screenshots/find_receipt_window.png)
 
-*find_receipt_window.png:* The Find Receipt page after entering a valid Reference Number. This page works for guests and for logged-in users.
 
 
 ### 5.2 GUI Components
@@ -1299,51 +1265,45 @@ An ingredient is reported as low when its quantity is equal to or below its `reo
 
 The following screenshots are saved in the `screenshots` folder. The screenshots of the normal screens are in section 5.1.
 
+
+The following screenshots are saved in the `screenshots` folder. The screenshots of the normal screens are in section 5.1.
+
 **Login and registration tests**
 
 - Duplicate Account (T05) — the error shown when registering with a username that already exists.
-
 ![Duplicate account](screenshots/test_duplicate_account.png)
 
 - Invalid Registration (T02 to T04) — the validation error shown for missing or invalid registration details.
-
 ![Invalid registration](screenshots/test_invalid_registration.png)
 
 - Login Failure (T07) — the message shown after entering a wrong username or password.
-
 ![Login failure](screenshots/test_login_failure.png)
 
 **Validation and error tests**
 
 - Not Enough Ingredients (T21 and T34) — the warning shown when the ingredients are not enough.
-
 ![Not enough ingredients](screenshots/test_not_enough_ingredients.png)
 
 - Invalid Customer (T28 to T30) — the validation message shown for incomplete customer details.
-
 ![Invalid customer](screenshots/test_invalid_customer.png)
 
 - Receipt Not Found (T40) — the warning shown when the Reference Number does not exist.
-
 ![Receipt not found](screenshots/test_receipt_not_found.png)
 
 **Database evidence**
 
 - Database Orders (T33) — the saved order records and their order items.
-
 ![Database orders](screenshots/test_database_orders.png)
 
 - Database Ingredients (T33) — the ingredient quantities after an order.
-
 ![Database ingredients](screenshots/test_database_ingredients.png)
 
 - Database Transactions (T33) — the saved transaction record of an order.
-
 ![Database transactions](screenshots/test_database_transactions.png)
 
 - Users Table (T01) — the registered users with a password salt and hash instead of a plain-text password.
-
 ![Users table](screenshots/test_users_table.png)
+
 
 ## 8. Conclusion and Limitations
 
