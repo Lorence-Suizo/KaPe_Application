@@ -832,7 +832,7 @@ There is no status line. Changes are confirmed with an information pop-up (`KaPe
 
 The window uses a single style sheet (colors, fonts, button styles, table styles) so that every page has the same appearance.
 
-**Welcome screen (shown first):** a dark coffee-colored screen, styled after a mobile login screen, in a 1000 x 720 area. The form elements are centered at x = 320 with a width of 360 pixels. There are no Google or Apple sign-in buttons and no "Remember me". The logo area shows `assets/kape_icon.png` when that file exists; otherwise a "K" badge is drawn.
+**Login screen (shown first):** a dark coffee-colored screen, styled after a mobile login screen, in a 1000 x 720 area. The form elements are centered at x = 320 with a width of 360 pixels. There are no Google or Apple sign-in buttons and no "Remember me". The logo area shows `assets/kape_icon.png` when that file exists; otherwise a "K" badge is drawn.
 
 ![Login window](screenshots/login_window.png)
 
