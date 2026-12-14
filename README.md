@@ -133,7 +133,7 @@ A user who forgot the password sets a new one with the username and the saved co
 
 ### 05 / Registration Success
 
-<img src="screenshots/register_success.png" alt="Register sucess">
+<img src="screenshots/register_sucess.png" alt="Registeration success">
 
 The pop-up shown after a successful registration.
 
@@ -169,7 +169,7 @@ A drink that cannot be made is greyed out and cannot be selected.
 
 ### 11 / Product Details
 
-<img src="screenshots/product_details.png" alt="Products details">
+<img src="screenshots/products_details.png" alt="Product details">
 
 The full description, lactose information, and allergens of a drink.
 
