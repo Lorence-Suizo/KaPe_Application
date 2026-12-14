@@ -133,65 +133,65 @@ class KaPeWindow(QWidget):
 
         self.show_gate()
 
-def say(self, text):
-    QMessageBox.information(self, "KaPe", text)
+    def say(self, text):
+        QMessageBox.information(self, "KaPe", text)
 
-def show_page(self, name):
-    self.stack.setCurrentWidget(self.pages[name])
-    self.pages[name].refresh()
-    for key, button in self.nav_buttons.items():
-        button.setProperty("active", key == name)
-        button.style().unpolish(button)
-        button.style().polish(button)
+    def show_page(self, name):
+        self.stack.setCurrentWidget(self.pages[name])
+        self.pages[name].refresh()
+        for key, button in self.nav_buttons.items():
+            button.setProperty("active", key == name)
+            button.style().unpolish(button)
+            button.style().polish(button)
 
-def open_order(self):
-    self.show_page("order")
+    def open_order(self):
+        self.show_page("order")
 
-def open_orders(self):
-    self.show_page("orders")
+    def open_orders(self):
+        self.show_page("orders")
 
-def open_receipt(self):
-    self.show_page("receipt")
+    def open_receipt(self):
+        self.show_page("receipt")
 
-def show_gate(self):
-    self.in_app = False
-    self.login_changed()
-    self.gate.reset()
+    def show_gate(self):
+        self.in_app = False
+        self.login_changed()
+        self.gate.reset()
 
-def open_login(self):
-    self.show_gate()
-    self.gate.show_view("login")
+    def open_login(self):
+        self.show_gate()
+        self.gate.show_view("login")
 
-def open_register(self):
-    self.show_gate()
-    self.gate.show_view("register")
+    def open_register(self):
+        self.show_gate()
+        self.gate.show_view("register")
 
-def login_changed(self):
-    user = self.user
-    self.lbl_status.setText(f"Logged in as {user.username}" if user else "Guest")
-    for widget in (self.header, self.nav_bar, self.stack):
-        widget.setVisible(self.in_app)
-    self.backdrop.setVisible(not self.in_app)
-    self.gate.setVisible(not self.in_app)
-    self.btn_show_login.setVisible(self.in_app and user is None)
-    self.btn_show_register.setVisible(self.in_app and user is None)
-    self.btn_logout.setVisible(self.in_app and user is not None)
-    self.btn_nav_orders.setEnabled(user is not None)
-    self.btn_nav_orders.setText("My Orders" if user else "My Orders (log in)")
-    self.pages["order"].fill_customer()
-    self.pages["orders"].refresh()
-    self.pages["receipt"].reset()
+    def login_changed(self):
+        user = self.user
+        self.lbl_status.setText(f"Logged in as {user.username}" if user else "Guest")
+        for widget in (self.header, self.nav_bar, self.stack):
+            widget.setVisible(self.in_app)
+        self.backdrop.setVisible(not self.in_app)
+        self.gate.setVisible(not self.in_app)
+        self.btn_show_login.setVisible(self.in_app and user is None)
+        self.btn_show_register.setVisible(self.in_app and user is None)
+        self.btn_logout.setVisible(self.in_app and user is not None)
+        self.btn_nav_orders.setEnabled(user is not None)
+        self.btn_nav_orders.setText("My Orders" if user else "My Orders (log in)")
+        self.pages["order"].fill_customer()
+        self.pages["orders"].refresh()
+        self.pages["receipt"].reset()
 
-def enter_app(self, user):
-    self.user = user
-    self.in_app = True
-    self.login_changed()
-    self.show_page("order")
+    def enter_app(self, user):
+        self.user = user
+        self.in_app = True
+        self.login_changed()
+        self.show_page("order")
 
-def logout(self):
-    self.user = None
-    self.cart.clear()
-    self.show_gate()
+    def logout(self):
+        self.user = None
+        self.cart.clear()
+        self.show_gate()
 
 
 def main():
