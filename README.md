@@ -12,7 +12,7 @@ A desktop coffee shop ordering system where customers browse drinks, customize t
 ![PyQt6](https://img.shields.io/badge/PyQt6-191B20?style=for-the-badge&logo=qt&logoColor=F5C518)
 ![SQLite](https://img.shields.io/badge/SQLite-191B20?style=for-the-badge&logo=sqlite&logoColor=F5C518)
 
-[About](#about) · [Features](#features) · [Screenshots](#screenshots) · [Installation](#installation) · [Architecture](#system-architecture)
+[About](#about) · [Features](#features) · [Screenshots](#screenshots) · [Installation](#installation) · [Architecture](#system-components)
 
 </div>
 
@@ -133,7 +133,7 @@ A user who forgot the password sets a new one with the username and the saved co
 
 ### 05 / Registration Success
 
-<img src="screenshots/register_sucess.png" alt="Registeration success">
+<img src="screenshots/register_sucess.png" alt="Registration success">
 
 The pop-up shown after a successful registration.
 
