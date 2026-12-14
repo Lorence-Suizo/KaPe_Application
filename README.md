@@ -235,44 +235,6 @@ A receipt found with a Reference Number. Contact number and address are hidden.
 
 ---
 
-## System Architecture
-
-```mermaid
-flowchart TD
-    A[Launch KaPe] --> B[Welcome Screen]
-
-    B --> C[Sign Up]
-    B --> D[Log in]
-    B --> E[Continue as Guest]
-
-    C --> F[Validate and hash password]
-    F --> G[(SQLite Database)]
-    D --> H[Verify credentials]
-    H --> G
-
-    H -->|Success| I[New Order]
-    E --> I
-
-    I --> J[Add drinks to cart]
-    J --> K[Checkout confirmation]
-    K --> L[Check ingredients]
-    L --> G
-    L --> M[Receipt]
-
-    I --> N[Find Receipt]
-    N --> G
-
-    H -->|Logged in| O[My Orders]
-    O --> P[Update]
-    O --> Q[Cancel]
-    O --> R[Delete]
-    P --> G
-    Q --> G
-    R --> G
-```
-
-KaPe separates the interface, the ordering rules, the services, and the database into individual Python modules.
-
 ### System Components
 
 | Component             | Responsibility                                          |
