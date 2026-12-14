@@ -2,27 +2,34 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import QLabel, QLineEdit, QMessageBox, QWidget
 
+
 from accounts import password_checks
 from database import DatabaseError
 from ui import RULE_BAD, RULE_GOOD, label, make_button, put
 
 
+# PASSWORD REQUIREMENT CHECKLIST
 class Checklist:
+    # INITIALIZE CHECKLIST
     def __init__(self, parent, x, y, count):
         self.title = label(parent, "Password must have:", x, y, 280, 20, "ruletitle")
         self.rows = [label(parent, "", x, y + 24 + 22 * i, 280, 20, "rule")
                      for i in range(count)]
 
+    # GET ALL CHECKLIST WIDGETS
     def widgets(self):
         return [self.title] + self.rows
 
+    # DISPLAY PASSWORD REQUIREMENT RESULTS
     def show(self, checks):
         for row, (text, ok) in zip(self.rows, checks):
             row.setText(("✓ " if ok else "✗ ") + text)
             row.setStyleSheet("color: " + (RULE_GOOD if ok else RULE_BAD) + ";")
 
 
+# LOGIN AND REGISTRATION PAGE
 class LoginPage(QWidget):
+    # INITIALIZE LOGIN PAGE
     def __init__(self, main):
         super().__init__()
         self.main = main
@@ -31,29 +38,25 @@ class LoginPage(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setFixedSize(1000, 720)
 
-        badge = label(self, "", 455, 36, 90, 90, "badge")
-        badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
-
-        icon = QPixmap("assets/kape_icon.png")
-        badge.setPixmap(icon.scaled(58, 58,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation))
-
+        # DISPLAY APPLICATION LOGO
         badge = label(self, "", 455, 36, 90, 90, "badge")
         badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         icon = QPixmap("assets/kape_icon.png")
         badge.setPixmap(icon.scaled(90, 90,
-        Qt.AspectRatioMode.KeepAspectRatio,
-        Qt.TransformationMode.SmoothTransformation
-        ))
+                                    Qt.AspectRatioMode.KeepAspectRatio,
+                                    Qt.TransformationMode.SmoothTransformation))
 
+        # DISPLAY APPLICATION NAME AND TAGLINE
         for text, y, h, name in (
             ("KaPe", 134, 44, "brand"),
             ("Fresh coffee, ordered your way.", 180, 22, "tagline")
         ):
             label(self, text, 0, y, 1000, h, name).setAlignment(
-            Qt.AlignmentFlag.AlignCenter
+                Qt.AlignmentFlag.AlignCenter
             )
 
+        # CREATE LOGIN FORM
         self.lbl_login_title = label(self, "Welcome Back", 0, 232, 1000, 30, "heading")
         self.lbl_login_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_login_sub = label(self, "Log in to order and manage your orders.", 0, 264,
@@ -74,14 +77,18 @@ class LoginPage(QWidget):
         self.lbl_no_account = label(self, "Don't have an account?", 320, 594, 200, 28, "small")
         self.lbl_no_account.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.btn_to_register = put(make_button("Sign Up", "link"), self, 528, 594, 100, 28)
+
+        # STORE LOGIN FORM WIDGETS
         self.login_items = [self.lbl_login_title, self.lbl_login_sub, self.txt_login_user,
                             self.txt_login_pass, self.btn_eye_login, self.btn_forgot,
                             self.btn_login, self.line_left, self.lbl_or, self.line_right,
                             self.btn_guest, self.lbl_no_account, self.btn_to_register]
 
+        # CREATE REGISTRATION FORM
         self.lbl_reg_title = label(self, "Create Account", 0, 232, 1000, 30, "heading")
         self.lbl_reg_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.lbl_reg_sub = label(self, "Create your KaPe account to manage your orders.", 0, 264,1000, 20, "subheading")
+        self.lbl_reg_sub = label(self, "Create your KaPe account to manage your orders.", 0, 264,
+                                 1000, 20, "subheading")
         self.lbl_reg_sub.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.txt_reg_user = put(QLineEdit(), self, 320, 298, 360, 40)
         self.txt_reg_user.setPlaceholderText("Username (3 to 20 letters, digits or _)")
@@ -98,6 +105,8 @@ class LoginPage(QWidget):
         self.lbl_have_account.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         self.btn_to_login = put(make_button("Log in", "link"), self, 528, 640, 100, 28)
         self.register_rules = Checklist(self, 700, 298, 8)
+
+        # STORE REGISTRATION FORM WIDGETS
         self.register_items = [self.lbl_reg_title, self.lbl_reg_sub, self.txt_reg_user,
                                self.txt_reg_pass, self.btn_eye_reg, self.txt_reg_confirm,
                                self.btn_eye_reg_confirm, self.txt_reg_name,
@@ -105,6 +114,7 @@ class LoginPage(QWidget):
                                self.lbl_have_account, self.btn_to_login
                                ] + self.register_rules.widgets()
 
+        # CREATE PASSWORD RESET FORM
         self.lbl_reset_title = label(self, "Reset Password", 0, 232, 1000, 30, "heading")
         self.lbl_reset_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.lbl_reset_sub = label(self, "Enter your username and the contact number on your account.",
@@ -119,38 +129,58 @@ class LoginPage(QWidget):
         self.btn_reset = put(make_button("Reset Password", "accent"), self, 320, 498, 360, 46)
         self.btn_reset_back = put(make_button("Back to Log in", "link"), self, 400, 556, 200, 28)
         self.reset_rules = Checklist(self, 700, 298, 8)
+
+        # STORE PASSWORD RESET FORM WIDGETS
         self.reset_items = [self.lbl_reset_title, self.lbl_reset_sub, self.txt_reset_user,
                             self.txt_reset_contact, self.txt_reset_pass, self.btn_eye_reset,
                             self.txt_reset_confirm, self.btn_eye_reset_confirm, self.btn_reset,
                             self.btn_reset_back] + self.reset_rules.widgets()
 
-        self.btn_to_register.clicked.connect(lambda: self.show_view("register"))
-        self.btn_to_login.clicked.connect(lambda: self.show_view("login"))
-        self.btn_forgot.clicked.connect(lambda: self.show_view("reset"))
-        self.btn_reset_back.clicked.connect(lambda: self.show_view("login"))
+        # CONNECT LOGIN PAGE NAVIGATION BUTTONS
+        self.btn_to_register.clicked.connect(self.open_register)
+        self.btn_to_login.clicked.connect(self.open_login)
+        self.btn_forgot.clicked.connect(self.open_reset)
+        self.btn_reset_back.clicked.connect(self.open_login)
+
+        # CONNECT LOGIN AND REGISTRATION ACTIONS
         self.btn_guest.clicked.connect(self.guest)
         self.btn_login.clicked.connect(self.login)
         self.txt_login_pass.returnPressed.connect(self.login)
         self.btn_register.clicked.connect(self.register)
         self.btn_reset.clicked.connect(self.reset_password)
+
+        # UPDATE PASSWORD RULES WHEN INPUT CHANGES
         for field in (self.txt_reg_user, self.txt_reg_pass, self.txt_reg_confirm):
             field.textChanged.connect(self.update_register_rules)
+
         for field in (self.txt_reset_user, self.txt_reset_pass, self.txt_reset_confirm):
             field.textChanged.connect(self.update_reset_rules)
 
+        # INITIALIZE PASSWORD RULE CHECKLISTS
         self.update_register_rules()
         self.update_reset_rules()
+
+        # DISPLAY LOGIN VIEW BY DEFAULT
         self.show_view("login")
 
+    # CREATE PASSWORD INPUT FIELD WITH SHOW/HIDE BUTTON
     def password_row(self, y, placeholder, height=40):
         field = put(QLineEdit(), self, 320, y, 290, height)
         field.setPlaceholderText(placeholder)
         field.setEchoMode(QLineEdit.EchoMode.Password)
         eye = put(make_button("Show", "eye"), self, 620, y + (height - 30) // 2, 60, 30)
-        eye.clicked.connect(lambda: self.toggle_password(field, eye))
+
+        # TOGGLE PASSWORD VISIBILITY WHEN BUTTON IS CLICKED
+        def toggle_visibility(checked=False):
+            self.toggle_password(field, eye)
+
+        eye.clicked.connect(toggle_visibility)
+
+        # STORE PASSWORD FIELD AND BUTTON FOR RESETTING
         self.password_rows.append((field, eye))
         return field, eye
 
+    # TOGGLE PASSWORD VISIBILITY
     def toggle_password(self, field, button):
         if button.text() == "Show":
             field.setEchoMode(QLineEdit.EchoMode.Normal)
@@ -159,6 +189,7 @@ class LoginPage(QWidget):
             field.setEchoMode(QLineEdit.EchoMode.Password)
             button.setText("Show")
 
+    # UPDATE REGISTRATION PASSWORD REQUIREMENTS
     def update_register_rules(self, *_):
         password = self.txt_reg_pass.text()
         checks = password_checks(password, self.txt_reg_user.text().strip())
@@ -167,6 +198,7 @@ class LoginPage(QWidget):
         self.register_rules.show(checks)
         self.btn_register.setEnabled(all(ok for _text, ok in checks))
 
+    # UPDATE PASSWORD RESET REQUIREMENTS
     def update_reset_rules(self, *_):
         password = self.txt_reset_pass.text()
         checks = password_checks(password, self.txt_reset_user.text().strip())
@@ -175,6 +207,7 @@ class LoginPage(QWidget):
         self.reset_rules.show(checks)
         self.btn_reset.setEnabled(all(ok for _text, ok in checks))
 
+    # DISPLAY SELECTED LOGIN PAGE VIEW
     def show_view(self, name):
         views = {"login": self.login_items, "register": self.register_items,
                  "reset": self.reset_items}
@@ -185,6 +218,19 @@ class LoginPage(QWidget):
                  "reset": self.txt_reset_user}
         focus[name].setFocus()
 
+    # OPEN REGISTRATION VIEW
+    def open_register(self, checked=False):
+        self.show_view("register")
+
+    # OPEN LOGIN VIEW
+    def open_login(self, checked=False):
+        self.show_view("login")
+
+    # OPEN PASSWORD RESET VIEW
+    def open_reset(self, checked=False):
+        self.show_view("reset")
+
+    # RESET PASSWORD FIELDS AND DISPLAY LOGIN VIEW
     def reset(self):
         for field, eye in self.password_rows:
             field.setText("")
@@ -192,9 +238,11 @@ class LoginPage(QWidget):
             eye.setText("Show")
         self.show_view("login")
 
+    # CONTINUE AS GUEST
     def guest(self):
         self.main.enter_app(None)
 
+    # LOG IN USER
     def login(self):
         try:
             user = self.main.account_service.login(self.txt_login_user.text(),
@@ -206,6 +254,7 @@ class LoginPage(QWidget):
         self.txt_login_pass.setText("")
         self.main.enter_app(user)
 
+    # REGISTER NEW ACCOUNT
     def register(self):
         try:
             user = self.main.account_service.register(
@@ -222,6 +271,7 @@ class LoginPage(QWidget):
         self.txt_login_pass.setFocus()
         QMessageBox.information(self, "KaPe", "Account created. Log in with your new username.")
 
+    # RESET USER PASSWORD
     def reset_password(self):
         try:
             user = self.main.account_service.reset_password(

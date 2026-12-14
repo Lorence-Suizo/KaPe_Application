@@ -3,15 +3,24 @@ import sys
 from PyQt6.QtCore import Qt
 from PyQt6.QtWidgets import QApplication, QMessageBox, QStackedWidget, QWidget
 
+# IMPORT DATABASE AND ORDERING MODULES
 from database import DatabaseError
 from ordering import Cart
+
+# IMPORT PAGE INTERFACES
 from login_page import LoginPage
 from order_page import OrderPage
 from orders_page import MyOrdersPage
 from receipt_page import ReceiptPage
+
+# IMPORT USER INTERFACE HELPERS
 from ui import label, make_button, put
+
+# IMPORT ACCOUNT AND ORDER SERVICES
 from transactions import AccountService, OrderService
 
+
+# DEFINE APPLICATION STYLESHEET
 STYLE = """
 QWidget { background: #FAF5EE; color: #2B1D14; font-size: 14px; }
 QLabel { background: transparent; }
@@ -84,127 +93,173 @@ QWidget#gate QPushButton#eye { background: transparent; color: #C8873A; font-siz
 """
 
 
+# MAIN APPLICATION WINDOW
 class KaPeWindow(QWidget):
     def __init__(self):
         super().__init__()
+
+        # INITIALIZE APPLICATION SERVICES
         self.order_service = OrderService()
         self.account_service = AccountService()
         self.order_service.start()
+
+        # INITIALIZE USER SESSION AND CART
         self.user = None
         self.in_app = False
         self.cart = Cart()
 
+        # CONFIGURE MAIN WINDOW
         self.setWindowTitle("KaPe Coffee Shop")
         self.setFixedSize(1200, 720)
         self.setStyleSheet(STYLE)
 
+        # CREATE APPLICATION HEADER
         self.header = put(QWidget(), self, 0, 0, 1200, 64)
         self.header.setObjectName("header")
         label(self.header, "KaPe Coffee Shop", 20, 14, 320, 36, "title")
         self.lbl_status = label(self.header, "Guest", 640, 22, 310, 22, "status")
         self.lbl_status.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        # CREATE ACCOUNT BUTTONS
         self.btn_show_login = put(make_button("Log in", "light"), self.header, 970, 14, 100, 36)
         self.btn_show_register = put(make_button("Register", "light"), self.header, 1080, 14, 100, 36)
         self.btn_logout = put(make_button("Log out", "light"), self.header, 1080, 14, 100, 36)
 
+        # CREATE NAVIGATION BAR
         self.nav_bar = put(QWidget(), self, 0, 66, 1200, 44)
         self.btn_nav_order = put(make_button("New Order", "nav"), self.nav_bar, 20, 4, 140, 36)
         self.btn_nav_orders = put(make_button("My Orders", "nav"), self.nav_bar, 170, 4, 190, 36)
         self.btn_nav_receipt = put(make_button("Find Receipt", "nav"), self.nav_bar, 370, 4, 150, 36)
+
+        # STORE NAVIGATION BUTTONS
         self.nav_buttons = {"order": self.btn_nav_order, "orders": self.btn_nav_orders,
                             "receipt": self.btn_nav_receipt}
 
+        # INITIALIZE APPLICATION PAGES
         self.stack = put(QStackedWidget(), self, 20, 114, 1160, 570)
         self.pages = {"order": OrderPage(self), "orders": MyOrdersPage(self),
                       "receipt": ReceiptPage(self)}
+
+        # ADD PAGES TO THE STACKED WIDGET
         for page in self.pages.values():
             self.stack.addWidget(page)
 
+        # CREATE LOGIN AND REGISTRATION BACKDROP
         self.backdrop = put(QWidget(), self, 0, 0, 1200, 720)
         self.backdrop.setObjectName("backdrop")
         self.gate = put(LoginPage(self), self.backdrop, 100, 0, 1000, 720)
 
+        # CONNECT NAVIGATION BUTTONS TO THEIR FUNCTIONS
         self.btn_nav_order.clicked.connect(self.open_order)
         self.btn_nav_orders.clicked.connect(self.open_orders)
         self.btn_nav_receipt.clicked.connect(self.open_receipt)
+
+        # CONNECT ACCOUNT BUTTONS TO THEIR FUNCTIONS
         self.btn_show_login.clicked.connect(self.open_login)
         self.btn_show_register.clicked.connect(self.open_register)
         self.btn_logout.clicked.connect(self.logout)
 
+        # DISPLAY LOGIN SCREEN ON STARTUP
         self.show_gate()
 
+    # DISPLAY INFORMATION MESSAGE
     def say(self, text):
         QMessageBox.information(self, "KaPe", text)
 
+    # SWITCH BETWEEN APPLICATION PAGES
     def show_page(self, name):
         self.stack.setCurrentWidget(self.pages[name])
         self.pages[name].refresh()
+
+        # UPDATE ACTIVE NAVIGATION BUTTON
         for key, button in self.nav_buttons.items():
             button.setProperty("active", key == name)
             button.style().unpolish(button)
             button.style().polish(button)
 
+    # OPEN NEW ORDER PAGE
     def open_order(self):
         self.show_page("order")
 
+    # OPEN CUSTOMER ORDER HISTORY
     def open_orders(self):
         self.show_page("orders")
 
+    # OPEN RECEIPT LOOKUP PAGE
     def open_receipt(self):
         self.show_page("receipt")
 
+    # DISPLAY LOGIN AND REGISTRATION SCREEN
     def show_gate(self):
         self.in_app = False
         self.login_changed()
         self.gate.reset()
 
+    # OPEN LOGIN FORM
     def open_login(self):
         self.show_gate()
         self.gate.show_view("login")
 
+    # OPEN REGISTRATION FORM
     def open_register(self):
         self.show_gate()
         self.gate.show_view("register")
 
+    # UPDATE INTERFACE BASED ON LOGIN STATUS
     def login_changed(self):
         user = self.user
         self.lbl_status.setText(f"Logged in as {user.username}" if user else "Guest")
+
+        # UPDATE MAIN INTERFACE VISIBILITY
         for widget in (self.header, self.nav_bar, self.stack):
             widget.setVisible(self.in_app)
+
         self.backdrop.setVisible(not self.in_app)
         self.gate.setVisible(not self.in_app)
+
+        # UPDATE ACCOUNT BUTTON VISIBILITY
         self.btn_show_login.setVisible(self.in_app and user is None)
         self.btn_show_register.setVisible(self.in_app and user is None)
         self.btn_logout.setVisible(self.in_app and user is not None)
+
+        # CONTROL ACCESS TO ORDER HISTORY
         self.btn_nav_orders.setEnabled(user is not None)
         self.btn_nav_orders.setText("My Orders" if user else "My Orders (log in)")
+
+        # REFRESH PAGE DATA AFTER LOGIN CHANGES
         self.pages["order"].fill_customer()
         self.pages["orders"].refresh()
         self.pages["receipt"].reset()
 
+    # ENTER APPLICATION AFTER SUCCESSFUL LOGIN
     def enter_app(self, user):
         self.user = user
         self.in_app = True
         self.login_changed()
         self.show_page("order")
 
+    # LOG OUT CURRENT USER
     def logout(self):
         self.user = None
         self.cart.clear()
         self.show_gate()
 
 
+# START APPLICATION
 def main():
     app = QApplication(sys.argv)
     app.setStyle("Fusion")
+
+    # INITIALIZE MAIN WINDOW
     try:
         window = KaPeWindow()
     except DatabaseError as error:
         QMessageBox.critical(None, "KaPe", str(error))
         return 1
+
+    # DISPLAY APPLICATION WINDOW
     window.show()
     return app.exec()
 
-
-if __name__ == "__main__":
-    sys.exit(main())
+# RUN APPLICATION
+main()

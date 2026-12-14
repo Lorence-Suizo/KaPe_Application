@@ -4,7 +4,7 @@ import sqlite3
 from datetime import datetime
 
 from accounts import User
-from ordering import ORDER_TYPES, CartItem, Customer, Product, create_order
+from ordering import CartItem, Customer, Product, create_order
 
 DB_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kape.db")
 SCHEMA_VERSION = 3
@@ -208,19 +208,6 @@ class ProductRepository(Repository):
             r = conn.execute(self.SELECT + " WHERE p.code = ?", (code,)).fetchone()
         return None if r is None else self.build(r)
 
-    def recipe(self, code):
-        with self.connect() as conn:
-            rows = conn.execute("SELECT i.name, i.unit, r.amount FROM product_ingredients r "
-                                "JOIN ingredients i ON i.ingredient_id = r.ingredient_id "
-                                "WHERE r.product_code = ? ORDER BY i.name", (code,)).fetchall()
-        return [tuple(row) for row in rows]
-
-    def ingredient_levels(self):
-        with self.connect() as conn:
-            rows = conn.execute("SELECT name, unit, quantity, reorder_level FROM ingredients "
-                                "ORDER BY name").fetchall()
-        return [tuple(row) for row in rows]
-
     def can_make(self, quantities):
         needed = {}
         with self.connect() as conn:
@@ -388,32 +375,3 @@ class OrderRepository(Repository):
             conn.execute("DELETE FROM transactions WHERE order_id = ?", (order_id,))
             conn.execute("DELETE FROM order_items WHERE order_id = ?", (order_id,))
             conn.execute("DELETE FROM orders WHERE order_id = ?", (order_id,))
-
-    def dashboard(self):
-        with self.connect() as conn:
-            one = lambda sql, *args: conn.execute(sql, args).fetchone()[0]
-            channels = {name: (0, 0.0) for name in ORDER_TYPES}
-            for row in conn.execute("SELECT order_type, COUNT(*), SUM(total) FROM orders "
-                                    "WHERE status != 'Cancelled' GROUP BY order_type"):
-                if row[0] in channels:
-                    channels[row[0]] = (row[1], row[2])
-            return {
-                "total_sales": one("SELECT COALESCE(SUM(total), 0) FROM orders "
-                                   "WHERE status != 'Cancelled'"),
-                "completed_orders": one("SELECT COUNT(*) FROM orders WHERE status = 'Completed'"),
-                "online_orders": one("SELECT COUNT(*) FROM orders "
-                                     "WHERE order_type != 'In-Store' AND status != 'Cancelled'"),
-                "total_products": one("SELECT COUNT(*) FROM products"),
-                "sales_by_channel": [(name, count, total)
-                                     for name, (count, total) in channels.items()],
-                "recent": [tuple(r) for r in conn.execute(
-                    "SELECT order_id, timestamp, order_type, total, payment_method FROM orders "
-                    "WHERE status != 'Cancelled' ORDER BY rowid DESC LIMIT 10")],
-                "best_sellers": [tuple(r) for r in conn.execute(
-                    "SELECT i.name, SUM(i.quantity) AS sold FROM order_items i "
-                    "JOIN orders o ON o.order_id = i.order_id WHERE o.status != 'Cancelled' "
-                    "GROUP BY i.name ORDER BY sold DESC LIMIT 5")],
-                "low_ingredients": [tuple(r) for r in conn.execute(
-                    "SELECT name, unit, quantity FROM ingredients "
-                    "WHERE quantity <= reorder_level ORDER BY quantity")],
-            }
