@@ -6,7 +6,7 @@ from PyQt6.QtWidgets import QDialog, QFileDialog, QMessageBox
 
 # IMPORT DATABASE, RECEIPT GENERATION, AND UI FUNCTIONS
 from database import DatabaseError
-from transactions import build_breakdown_html, build_receipt_html
+from receipt_builder import build_breakdown_html, build_receipt_html
 from ui import ASSETS, make_button, make_receipt_box, put
 
 
@@ -17,6 +17,10 @@ def logo_url():
 
 
 # GENERATE RECEIPT HTML CONTENT
+# THERE ARE TWO VERSIONS OF A RECEIPT. private=True IS SHOWN TO THE OWNER (RIGHT AFTER
+# CHECKOUT AND IN MY ORDERS) AND INCLUDES THE CONTACT NUMBER AND DELIVERY ADDRESS.
+# private=False IS USED BY FIND RECEIPT: ANYONE WHO HAS A REFERENCE NUMBER CAN LOOK IT UP,
+# SO PERSONAL DETAILS ARE HIDDEN FROM PEOPLE WHO ARE NOT PROVEN TO BE THE CUSTOMER.
 def receipt_html(order, private):
     return build_receipt_html(order, private, logo_url())
 
@@ -102,6 +106,7 @@ def confirm_order(parent, order):
 
 # RECEIPT DISPLAY WINDOW
 class ReceiptDialog(QDialog):
+    """Popup window that shows a receipt and lets the user save it as an image."""
 
     # INITIALIZE RECEIPT WINDOW
     def __init__(self, parent, order, private):

@@ -279,10 +279,10 @@ Ownership is checked in the service layer and again in the SQL statement.
 | Concept             | Implementation                                                                 |
 | ------------------- | ------------------------------------------------------------------------------ |
 | Classes and Objects | `Product`, `Cart`, `CartItem`, `Customer`, `Order`, `User`                     |
-| Encapsulation       | `Cart` manages its items; `User` never holds a password; ownership in one place |
+| Encapsulation       | `Cart` keeps its items private (`_items`, read-only `items`); `Order` keeps its `_status` private (read-only `status`, changed only by `cancel()` and `load_status()`); `User` never holds a password; ownership in one place |
 | Inheritance         | `InStoreOrder`, `PickupOrder`, `DeliveryOrder` extend `Order`; repositories extend `Repository` |
 | Polymorphism        | `delivery_fee()` and `validate_customer()` behave differently per order type   |
-| Abstraction         | `Repository.connect()` hides commit and rollback; services hide SQL and hashing |
+| Abstraction         | `Order` is the base class and `InStoreOrder`, `PickupOrder`, `DeliveryOrder` are its subclasses; `Repository.connect()` hides commit and rollback; services hide SQL and hashing |
 | Modularity          | Separate Python modules for each screen and each layer                         |
 
 ---
@@ -463,7 +463,9 @@ KaPe_Application/
 ├── ordering.py
 ├── accounts.py
 ├── transactions.py
+├── receipt_builder.py
 ├── database.py
+├── test_ordering.py
 │
 ├── CS26_Suizo_Lorence.md
 ├── KaPe_Test_Cases.docx
@@ -483,7 +485,9 @@ KaPe_Application/
 | `receipts.py`      | Receipt window, checkout confirmation, save as image        |
 | `ordering.py`      | Product, cart, customer, order classes, VAT, delivery fee   |
 | `accounts.py`      | User, password hashing, password rules                      |
-| `transactions.py`  | Order and account services, receipt and breakdown HTML      |
+| `transactions.py`  | Order and account services                                  |
+| `receipt_builder.py` | Receipt and checkout breakdown HTML, VAT label, date format |
+| `test_ordering.py` | Automated unit tests for ordering, accounts and database    |
 | `database.py`      | Connection, repositories, schema, ingredients and recipes   |
 
 ### Product Images
@@ -591,7 +595,7 @@ Manual system testing was performed with 51 test cases. The steps of every case 
 | Receipt management     | 6          | Receipt after checkout, save as image, find a receipt, reset     | Passed |
 | My Orders              | 10         | List, filter, open, update, cancel, delete, privacy, save image  | Passed |
 
-These results reflect manual developer testing.
+These results reflect manual developer testing. Automated unit tests for the ordering, account and database logic are in `test_ordering.py`; run them with `python test_ordering.py`.
 
 **Test environment:** Python 3.13.14, PyQt 6.12.1, Windows 11, tested on December 13, 2026.
 
