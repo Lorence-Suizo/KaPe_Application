@@ -281,8 +281,8 @@ Ownership is checked in the service layer and again in the SQL statement.
 | Classes and Objects | `Product`, `Cart`, `CartItem`, `Customer`, `Order`, `User`                     |
 | Encapsulation       | `Cart` keeps its items private (`_items`, read-only `items`); `Order` keeps its `_status` private (read-only `status`, changed only by `cancel()` and `load_status()`); `User` never holds a password; ownership in one place |
 | Inheritance         | `InStoreOrder`, `PickupOrder`, `DeliveryOrder` extend `Order`; repositories extend `Repository` |
-| Polymorphism        | `delivery_fee()` and `validate_customer()` behave differently per order type   |
-| Abstraction         | `Order` is the base class and `InStoreOrder`, `PickupOrder`, `DeliveryOrder` are its subclasses; `Repository.connect()` hides commit and rollback; services hide SQL and hashing |
+| Polymorphism        | `delivery_fee()` (abstract in `Order`) and `validate_customer()` are implemented or extended differently by each order type, so any order is used the same way |
+| Abstraction         | `Order` is an abstract base class (`ABC`) with an abstract `delivery_fee()`, so it cannot be created directly; `InStoreOrder`, `PickupOrder`, `DeliveryOrder` are its concrete subclasses; `Repository.connect()` hides commit and rollback; services hide SQL and hashing |
 | Modularity          | Separate Python modules for each screen and each layer                         |
 
 ---
@@ -355,11 +355,15 @@ erDiagram
         INTEGER user_id FK
         TEXT timestamp
         TEXT order_type
+        TEXT customer_name
+        TEXT customer_contact
+        TEXT customer_address
         REAL subtotal
         REAL vat
         REAL delivery_fee
         REAL total
         TEXT payment_method
+        TEXT payment_status
         TEXT status
     }
 
@@ -367,6 +371,7 @@ erDiagram
         INTEGER id PK
         TEXT order_id FK
         TEXT code FK
+        TEXT name
         TEXT size
         TEXT temperature
         REAL price
@@ -465,9 +470,7 @@ KaPe_Application/
 ├── transactions.py
 ├── receipt_builder.py
 ├── database.py
-├── test_ordering.py
 │
-├── CS26_Suizo_Lorence.md
 ├── KaPe_Test_Cases.docx
 └── README.md
 ```
@@ -487,7 +490,6 @@ KaPe_Application/
 | `accounts.py`      | User, password hashing, password rules                      |
 | `transactions.py`  | Order and account services                                  |
 | `receipt_builder.py` | Receipt and checkout breakdown HTML, VAT label, date format |
-| `test_ordering.py` | Automated unit tests for ordering, accounts and database    |
 | `database.py`      | Connection, repositories, schema, ingredients and recipes   |
 
 ### Product Images
@@ -595,9 +597,9 @@ Manual system testing was performed with 51 test cases. The steps of every case 
 | Receipt management     | 6          | Receipt after checkout, save as image, find a receipt, reset     | Passed |
 | My Orders              | 10         | List, filter, open, update, cancel, delete, privacy, save image  | Passed |
 
-These results reflect manual developer testing. Automated unit tests for the ordering, account and database logic are in `test_ordering.py`; run them with `python test_ordering.py`.
+These results reflect manual developer testing. The project has no automated unit tests.
 
-**Test environment:** Python 3.13.14, PyQt 6.12.1, Windows 11, tested on December 13, 2026.
+**Test environment:** Python 3.13, PyQt6, Windows 11, tested on December 13, 2026. (Replace with the exact versions from `python --version` and `pip show PyQt6`.)
 
 ---
 
