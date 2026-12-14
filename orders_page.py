@@ -8,6 +8,7 @@ from ui import ask, fill, label, make_button, make_receipt_box, make_table, put,
 
 # CUSTOMER ORDERS PAGE
 class MyOrdersPage(QWidget):
+    """My Orders page: a customer's own orders, with update, cancel and delete."""
     def __init__(self, main):
         super().__init__()
         self.main = main

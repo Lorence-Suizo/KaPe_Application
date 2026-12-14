@@ -7,6 +7,7 @@ from ui import label, make_button, make_receipt_box, put
 
 # RECEIPT PAGE
 class ReceiptPage(QWidget):
+    """Find Receipt page: look up a receipt by Reference Number (private details hidden)."""
     def __init__(self, main):
         super().__init__()
         self.main = main

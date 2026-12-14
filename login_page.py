@@ -10,6 +10,7 @@ from ui import RULE_BAD, RULE_GOOD, label, make_button, put
 
 # PASSWORD REQUIREMENT CHECKLIST
 class Checklist:
+    """Password requirement list that turns each rule green or red."""
     # INITIALIZE CHECKLIST
     def __init__(self, parent, x, y, count):
         self.title = label(parent, "Password must have:", x, y, 280, 20, "ruletitle")
@@ -29,6 +30,7 @@ class Checklist:
 
 # LOGIN AND REGISTRATION PAGE
 class LoginPage(QWidget):
+    """Login, registration and password reset screen shown before the app opens."""
     # INITIALIZE LOGIN PAGE
     def __init__(self, main):
         super().__init__()
@@ -38,6 +40,22 @@ class LoginPage(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
         self.setFixedSize(1000, 720)
 
+        # BUILD EACH VIEW OF THE PAGE, THEN CONNECT ITS BUTTONS AND FIELDS
+        self.build_header()
+        self.build_login_view()
+        self.build_register_view()
+        self.build_reset_view()
+        self.connect_signals()
+
+        # INITIALIZE PASSWORD RULE CHECKLISTS
+        self.update_register_rules()
+        self.update_reset_rules()
+
+        # DISPLAY LOGIN VIEW BY DEFAULT
+        self.show_view("login")
+
+    # DISPLAY APPLICATION LOGO, NAME AND TAGLINE
+    def build_header(self):
         # DISPLAY APPLICATION LOGO
         badge = label(self, "", 455, 36, 90, 90, "badge")
         badge.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -56,6 +74,8 @@ class LoginPage(QWidget):
                 Qt.AlignmentFlag.AlignCenter
             )
 
+    # CREATE LOGIN FORM AND STORE ITS WIDGETS
+    def build_login_view(self):
         # CREATE LOGIN FORM
         self.lbl_login_title = label(self, "Welcome Back", 0, 232, 1000, 30, "heading")
         self.lbl_login_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -84,6 +104,8 @@ class LoginPage(QWidget):
                             self.btn_login, self.line_left, self.lbl_or, self.line_right,
                             self.btn_guest, self.lbl_no_account, self.btn_to_register]
 
+    # CREATE REGISTRATION FORM AND STORE ITS WIDGETS
+    def build_register_view(self):
         # CREATE REGISTRATION FORM
         self.lbl_reg_title = label(self, "Create Account", 0, 232, 1000, 30, "heading")
         self.lbl_reg_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -114,6 +136,8 @@ class LoginPage(QWidget):
                                self.lbl_have_account, self.btn_to_login
                                ] + self.register_rules.widgets()
 
+    # CREATE PASSWORD RESET FORM AND STORE ITS WIDGETS
+    def build_reset_view(self):
         # CREATE PASSWORD RESET FORM
         self.lbl_reset_title = label(self, "Reset Password", 0, 232, 1000, 30, "heading")
         self.lbl_reset_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -136,6 +160,8 @@ class LoginPage(QWidget):
                             self.txt_reset_confirm, self.btn_eye_reset_confirm, self.btn_reset,
                             self.btn_reset_back] + self.reset_rules.widgets()
 
+    # CONNECT BUTTONS AND INPUT FIELDS TO THEIR FUNCTIONS
+    def connect_signals(self):
         # CONNECT LOGIN PAGE NAVIGATION BUTTONS
         self.btn_to_register.clicked.connect(self.open_register)
         self.btn_to_login.clicked.connect(self.open_login)
@@ -155,13 +181,6 @@ class LoginPage(QWidget):
 
         for field in (self.txt_reset_user, self.txt_reset_pass, self.txt_reset_confirm):
             field.textChanged.connect(self.update_reset_rules)
-
-        # INITIALIZE PASSWORD RULE CHECKLISTS
-        self.update_register_rules()
-        self.update_reset_rules()
-
-        # DISPLAY LOGIN VIEW BY DEFAULT
-        self.show_view("login")
 
     # CREATE PASSWORD INPUT FIELD WITH SHOW/HIDE BUTTON
     def password_row(self, y, placeholder, height=40):
@@ -189,23 +208,24 @@ class LoginPage(QWidget):
             field.setEchoMode(QLineEdit.EchoMode.Password)
             button.setText("Show")
 
+    # CHECK A PASSWORD AGAINST THE RULES, SHOW THE CHECKLIST AND ENABLE THE BUTTON ONLY WHEN ALL PASS
+    def refresh_rules(self, user_field, password_field, confirm_field, rules, button):
+        password = password_field.text()
+        checks = password_checks(password, user_field.text().strip())
+        checks.append(("Both passwords match",
+                       password != "" and password == confirm_field.text()))
+        rules.show(checks)
+        button.setEnabled(all(ok for _text, ok in checks))
+
     # UPDATE REGISTRATION PASSWORD REQUIREMENTS
     def update_register_rules(self, *_):
-        password = self.txt_reg_pass.text()
-        checks = password_checks(password, self.txt_reg_user.text().strip())
-        checks.append(("Both passwords match",
-                       password != "" and password == self.txt_reg_confirm.text()))
-        self.register_rules.show(checks)
-        self.btn_register.setEnabled(all(ok for _text, ok in checks))
+        self.refresh_rules(self.txt_reg_user, self.txt_reg_pass, self.txt_reg_confirm,
+                           self.register_rules, self.btn_register)
 
     # UPDATE PASSWORD RESET REQUIREMENTS
     def update_reset_rules(self, *_):
-        password = self.txt_reset_pass.text()
-        checks = password_checks(password, self.txt_reset_user.text().strip())
-        checks.append(("Both passwords match",
-                       password != "" and password == self.txt_reset_confirm.text()))
-        self.reset_rules.show(checks)
-        self.btn_reset.setEnabled(all(ok for _text, ok in checks))
+        self.refresh_rules(self.txt_reset_user, self.txt_reset_pass, self.txt_reset_confirm,
+                           self.reset_rules, self.btn_reset)
 
     # DISPLAY SELECTED LOGIN PAGE VIEW
     def show_view(self, name):

@@ -11,6 +11,7 @@ ITERATIONS = 200000
 
 # USER ACCOUNT DATA
 class User:
+    """A registered account. Holds profile details only, never the password."""
     def __init__(self, user_id, username, full_name, contact, address=""):
         self.user_id = user_id
         self.username = username

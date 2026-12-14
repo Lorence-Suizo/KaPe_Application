@@ -6,12 +6,13 @@ from database import DatabaseError
 from ordering import (DRINK_SIZES, ORDER_CLASSES, ORDER_TYPES, PAYMENT_METHODS, SIZE_EXTRA,
                       TEMPERATURES, Customer, vat_on)
 from receipts import ReceiptDialog, confirm_order
-from transactions import vat_label
+from receipt_builder import vat_label
 from ui import fill, fill_products, label, make_button, make_table, product_image, put, set_widths
 
 
 # PRODUCT DETAILS POPUP WINDOW
 class ProductDialog(QDialog):
+    """Popup showing a drink's full description, lactose and allergen details."""
 
     # INITIALIZE PRODUCT DETAILS WINDOW
     def __init__(self, parent, product):
@@ -56,12 +57,26 @@ class ProductDialog(QDialog):
 
 # CUSTOMER ORDER PAGE
 class OrderPage(QWidget):
+    """New Order page: menu, cart, price breakdown and checkout."""
 
     # INITIALIZE ORDER PAGE AND CREATE ITS INTERFACE
     def __init__(self, main):
         super().__init__()
         self.main = main
 
+        # BUILD EACH SECTION OF THE PAGE, THEN CONNECT ITS EVENTS
+        self.build_menu_section()
+        self.build_cart_section()
+        self.build_summary_box()
+        self.build_checkout_form()
+        self.connect_signals()
+
+        # LOAD PRODUCTS AND APPLY INITIAL ORDER TYPE SETTINGS
+        self.load_products()
+        self.order_type_changed()
+
+    # CREATE MENU TABLE, DRINK SELECTION INPUTS AND PRODUCT DETAILS BUTTON
+    def build_menu_section(self):
         # CREATE PRODUCT MENU TABLE
         label(self, "Menu", 0, 0, 600, 24, "panel")
         self.products = []
@@ -95,6 +110,8 @@ class OrderPage(QWidget):
         label(self, "Click a drink to select it. Double-click for the full description, "
               "lactose and allergen details.", 180, 516, 420, 34, "hintsmall").setWordWrap(True)
 
+    # CREATE CART TABLE AND CART MANAGEMENT BUTTONS
+    def build_cart_section(self):
         # CREATE ORDER BREAKDOWN TABLE
         label(self, "Order Breakdown", 620, 0, 540, 24, "panel")
         self.tbl_cart = make_table(
@@ -105,6 +122,8 @@ class OrderPage(QWidget):
         self.btn_remove = put(make_button("Remove"), self, 620, 184, 110)
         self.btn_clear = put(make_button("Clear Cart"), self, 740, 184, 110)
 
+    # CREATE ORDER SUMMARY BOX (PRICES, VAT, DELIVERY FEE AND TOTAL)
+    def build_summary_box(self):
         # CREATE ORDER SUMMARY CONTAINER
         self.box_summary = put(QWidget(), self, 620, 222, 540, 154)
         self.box_summary.setObjectName("summary")
@@ -130,6 +149,8 @@ class OrderPage(QWidget):
         for value in (self.lbl_base, self.lbl_extra, self.lbl_vat, self.lbl_fee, self.lbl_grand):
             value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
+    # CREATE ORDER TYPE, PAYMENT, CUSTOMER AND DELIVERY ADDRESS INPUTS
+    def build_checkout_form(self):
         # CREATE ORDER TYPE AND PAYMENT METHOD INPUTS
         label(self, "Order Type", 620, 384, 260)
         label(self, "Payment", 900, 384, 260)
@@ -149,6 +170,8 @@ class OrderPage(QWidget):
         self.txt_address = put(QLineEdit(), self, 620, 514, 390)
         self.btn_checkout = put(make_button("Checkout", "accent"), self, 1020, 512, 140, 34)
 
+    # CONNECT TABLE, INPUT AND BUTTON EVENTS TO THEIR FUNCTIONS
+    def connect_signals(self):
         # CONNECT TABLE AND INPUT EVENTS TO THEIR FUNCTIONS
         self.tbl_products.cellClicked.connect(self.pick_product)
         self.tbl_products.cellDoubleClicked.connect(self.double_clicked)
@@ -163,10 +186,6 @@ class OrderPage(QWidget):
 
         # UPDATE ORDER SUMMARY WHEN ORDER TYPE CHANGES
         self.cmb_type.currentTextChanged.connect(self.order_type_changed)
-
-        # LOAD PRODUCTS AND APPLY INITIAL ORDER TYPE SETTINGS
-        self.load_products()
-        self.order_type_changed()
 
     # REFRESH PRODUCTS AND CART WHEN ORDER PAGE IS OPENED
     def refresh(self):

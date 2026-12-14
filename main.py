@@ -95,6 +95,7 @@ QWidget#gate QPushButton#eye { background: transparent; color: #C8873A; font-siz
 
 # MAIN APPLICATION WINDOW
 class KaPeWindow(QWidget):
+    """Main window: header, navigation, the three pages and the login screen."""
     def __init__(self):
         super().__init__()
 
@@ -261,5 +262,6 @@ def main():
     window.show()
     return app.exec()
 
-# RUN APPLICATION
-main()
+# RUN APPLICATION ONLY WHEN THIS FILE IS STARTED DIRECTLY (NOT WHEN IMPORTED)
+if __name__ == "__main__":
+    sys.exit(main())

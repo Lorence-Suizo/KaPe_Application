@@ -6,6 +6,7 @@ DRINK_SIZES = ("Small", "Medium", "Large")
 TEMPERATURES = ("Hot", "Iced")
 PAYMENT_METHODS = ("Cash", "GCash")
 ORDER_TYPES = ("In-Store", "Online Pickup", "Online Delivery")
+ORDER_STATUSES = ("Pending", "Cancelled")
 
 # DEFINE DELIVERY FEE AND VAT RATE
 DELIVERY_FEE = 100.0
@@ -16,6 +17,9 @@ SIZE_EXTRA = {"Small": 0.0, "Medium": 10.0, "Large": 20.0}
 
 
 # CALCULATE VAT WITH TWO DECIMAL PLACES
+# DECIMAL IS USED INSTEAD OF FLOAT BECAUSE FLOATS CANNOT STORE VALUES LIKE 0.14 EXACTLY,
+# AND PYTHON'S round() USES BANKER'S ROUNDING (HALF TO EVEN). ROUND_HALF_UP GIVES THE
+# CENTAVO A CUSTOMER WOULD EXPECT ON A RECEIPT (E.g. 0.005 BECOMES 0.01, NOT 0.00).
 def vat_on(amount):
     vat = Decimal(str(amount)) * Decimal(str(VAT_RATE))
     return float(vat.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
@@ -23,6 +27,7 @@ def vat_on(amount):
 
 # PRODUCT INFORMATION AND PRICE MANAGEMENT
 class Product:
+    """A drink on the menu, with its price, details and servings that can still be made."""
 
     # INITIALIZE PRODUCT INFORMATION
     def __init__(self, code, name, price, servings, description="", lactose="", allergens="",
@@ -61,6 +66,7 @@ class Product:
 
 # INDIVIDUAL ITEM STORED IN THE CART
 class CartItem:
+    """One line in the cart: a drink with its size, temperature and quantity."""
 
     # INITIALIZE CART ITEM INFORMATION
     def __init__(self, code, name, unit_price, quantity, size, temperature):
@@ -91,26 +97,35 @@ class CartItem:
 
 # SHOPPING CART MANAGEMENT
 class Cart:
+    """The customer's shopping cart. Items change only through add(), remove() and clear()."""
 
     # INITIALIZE EMPTY CART
+    # THE ITEM LIST IS PRIVATE (_items) SO OTHER CODE CANNOT ADD, REMOVE OR REORDER ITEMS
+    # DIRECTLY. add(), remove() AND clear() ARE THE ONLY WAYS TO CHANGE THE CART, AND THEY
+    # KEEP THE STOCK AND QUANTITY RULES IN ONE PLACE.
     def __init__(self):
-        self.items = []
+        self._items = []
+
+    # READ-ONLY VIEW OF THE CART ITEMS (A TUPLE, SO CALLERS CANNOT MODIFY THE LIST)
+    @property
+    def items(self):
+        return tuple(self._items)
 
     # CHECK IF THE CART HAS NO ITEMS
     def is_empty(self):
-        return not self.items
+        return not self._items
 
     # CALCULATE TOTAL PRICE OF ALL CART ITEMS
     def subtotal(self):
-        return sum(item.subtotal() for item in self.items)
+        return sum(item.subtotal() for item in self._items)
 
     # CALCULATE TOTAL SIZE EXTRAS FOR ALL CART ITEMS
     def extras_total(self):
-        return sum(item.extra_total() for item in self.items)
+        return sum(item.extra_total() for item in self._items)
 
     # GET TOTAL QUANTITY OF A SPECIFIC PRODUCT IN THE CART
     def quantity_of(self, code):
-        return sum(item.quantity for item in self.items if item.code == code)
+        return sum(item.quantity for item in self._items if item.code == code)
 
     # ADD A PRODUCT TO THE CART
     def add(self, product, size, temperature, quantity):
@@ -145,31 +160,32 @@ class Cart:
             raise ValueError(f"Sorry, we can't make that many {product.name} right now")
 
         # CHECK IF THE SAME PRODUCT WITH THE SAME OPTIONS IS ALREADY IN THE CART
-        for item in self.items:
+        for item in self._items:
             if (item.code, item.size, item.temperature) == (product.code, size, temperature):
                 item.quantity += quantity
                 return
 
         # ADD A NEW CART ITEM IF NO MATCHING ITEM EXISTS
-        self.items.append(CartItem(product.code, product.name, product.price_for(size),
+        self._items.append(CartItem(product.code, product.name, product.price_for(size),
                                    quantity, size, temperature))
 
     # REMOVE A SELECTED ITEM FROM THE CART
     def remove(self, index):
 
         # CHECK IF THE SELECTED CART INDEX IS VALID
-        if not 0 <= index < len(self.items):
+        if not 0 <= index < len(self._items):
             raise ValueError("Select an item to remove")
 
-        del self.items[index]
+        del self._items[index]
 
     # REMOVE ALL ITEMS FROM THE CART
     def clear(self):
-        self.items.clear()
+        self._items.clear()
 
 
 # CUSTOMER INFORMATION AND CONTACT VALIDATION
 class Customer:
+    """Customer name, contact number and address, with contact validation."""
 
     # INITIALIZE CUSTOMER DETAILS
     def __init__(self, name="", contact="", address=""):
@@ -189,6 +205,13 @@ class Customer:
 
 # BASE ORDER INFORMATION AND ORDER MANAGEMENT
 class Order:
+    """BASE (ABSTRACT) ORDER CLASS.
+
+    Holds everything the three order types share: items, payment, customer, totals,
+    and the Pending -> Cancelled life cycle. The subclasses InStoreOrder, PickupOrder
+    and DeliveryOrder only override what differs (order_type, delivery_charge and the
+    delivery-address check), so code elsewhere can treat any order the same way.
+    """
     order_type = ""
     delivery_charge = 0.0
 
@@ -206,10 +229,23 @@ class Order:
         self.order_id = None
         self.reference_number = None
         self.timestamp = None
-        self.status = "Pending"
+        self._status = "Pending"
 
         # VALIDATE CUSTOMER INFORMATION
         self.validate_customer()
+
+    # READ-ONLY ORDER STATUS
+    # THE STATUS IS PRIVATE (_status) SO IT CAN ONLY CHANGE THROUGH cancel() OR
+    # load_status(), NEVER BY A DIRECT ASSIGNMENT FROM OUTSIDE THE CLASS
+    @property
+    def status(self):
+        return self._status
+
+    # RESTORE THE SAVED STATUS WHEN AN ORDER IS REBUILT FROM THE DATABASE
+    def load_status(self, status):
+        if status not in ORDER_STATUSES:
+            raise ValueError(f"Unknown order status: {status}")
+        self._status = status
 
     # GET DELIVERY CHARGE FOR THE ORDER
     def delivery_fee(self):
@@ -264,7 +300,7 @@ class Order:
             raise ValueError(f"Only Pending orders can be cancelled (this order is {self.status})")
 
         # UPDATE ORDER STATUS TO CANCELLED
-        self.status = "Cancelled"
+        self._status = "Cancelled"
 
     # CHECK IF ORDER CAN BE DELETED
     def ensure_deletable(self):
@@ -274,16 +310,19 @@ class Order:
 
 # IN-STORE ORDER TYPE
 class InStoreOrder(Order):
+    """Order placed and collected in the shop. No delivery charge."""
     order_type = "In-Store"
 
 
 # ONLINE PICKUP ORDER TYPE
 class PickupOrder(Order):
+    """Order placed online and collected in the shop. No delivery charge."""
     order_type = "Online Pickup"
 
 
 # ONLINE DELIVERY ORDER TYPE
 class DeliveryOrder(Order):
+    """Order delivered to the customer. Needs an address and adds the delivery fee."""
     order_type = "Online Delivery"
     delivery_charge = DELIVERY_FEE
 
