@@ -7,7 +7,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QHeaderView, QLabel, QMessageBox
 
 
 ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
-PLACEHOLDER_COLORS = ["#8B5A2B", "#A9743F", "#6F4E37", "#B07D4F", "#5A3E2B", "#7C9A6A"]
+BACKGROUND_COLORS = ["#8B5A2B", "#A9743F", "#6F4E37", "#B07D4F", "#5A3E2B", "#7C9A6A"]
 RULE_GOOD = "#6FCF8A"
 RULE_BAD = "#FF7B6B"
 
@@ -78,7 +78,7 @@ def product_image(product, size):
             return pixmap.scaled(size, size, Qt.AspectRatioMode.KeepAspectRatio,
                                  Qt.TransformationMode.SmoothTransformation)
     pixmap = QPixmap(size, size)
-    pixmap.fill(QColor(PLACEHOLDER_COLORS[sum(map(ord, product.code)) % len(PLACEHOLDER_COLORS)]))
+    pixmap.fill(QColor(BACKGROUND_COLORS[sum(map(ord, product.code)) % len(BACKGROUND_COLORS)]))
     painter = QPainter(pixmap)
     painter.setPen(QColor("#FAF5EE"))
     painter.setFont(QFont("Segoe UI", max(size // 3, 8), QFont.Weight.Bold))
